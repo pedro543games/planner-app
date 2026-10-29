@@ -3,8 +3,6 @@ import { moderateScale } from "@/utils/scale";
 import { Ionicons } from "@expo/vector-icons";
 import { View, Text, Pressable } from "react-native";
 import { memo } from "react";
-import { SugestaoTransferencia } from "@/database/contasQueries";
-import { SugestoesTransferencia } from "@/components/ImportacaoComp/SugestoesTransferencia";
 import { SugestoesRecorrencia } from "@/components/RecorrenciasComp/SugestoesRecorrencia";
 
 type Props = {
@@ -12,7 +10,6 @@ type Props = {
   totalSemCategoria: number;
   totalVinculadasMeta: number;
   totalDuplicadasIgnoradas: number;
-  sugestoesTransferencia: SugestaoTransferencia[];
   onRevisarSemCategoria: () => void;
   onVoltarInicio: () => void;
   onImportarOutro: () => void;
@@ -21,15 +18,13 @@ type Props = {
 /**
  * Resumo depois de importar: quantas entraram, quantas duplicadas
  * ficaram de fora, quantas sem categoria (com atalho para revisar), e
- * sugestões — pares que parecem transferência entre contas e gastos que
- * parecem recorrentes.
+ * sugestões de gastos que parecem recorrentes.
  */
 function ImportacaoConcluidaBase({
   totalImportado,
   totalSemCategoria,
   totalVinculadasMeta,
   totalDuplicadasIgnoradas,
-  sugestoesTransferencia,
   onRevisarSemCategoria,
   onVoltarInicio,
   onImportarOutro,
@@ -89,8 +84,6 @@ function ImportacaoConcluidaBase({
             </Pressable>
           </View>
         )}
-
-        <SugestoesTransferencia sugestoes={sugestoesTransferencia} />
 
         <Pressable
           onPress={onVoltarInicio}

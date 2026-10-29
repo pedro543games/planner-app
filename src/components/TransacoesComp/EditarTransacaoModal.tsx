@@ -22,7 +22,7 @@ import {
 import { obterIconeMeta } from "@/database/iconesMeta";
 import { useDialogo } from "@/context/DialogoContext";
 import { useContas } from "@/context/ContasContext";
-import { InfoTransferencia, ConverterEmTransferencia } from "@/components/TransacoesComp/SecaoTransferencia";
+import { InfoTransferencia } from "@/components/TransacoesComp/SecaoTransferencia";
 
 type Props = {
   transacao: Transacao | null;
@@ -400,16 +400,6 @@ function EditarTransacaoModalBase({
           </Text>
         </Pressable>
       </View>
-
-      {transacao && (
-        <ConverterEmTransferencia
-          transacaoId={transacao.id}
-          bancoId={transacao.bancoId}
-          tipo={tipo}
-          desabilitado={ocupado}
-          onConvertida={onFechar}
-        />
-      )}
 
       {/* VÍNCULO COM META — sempre manual, nunca sugerido automaticamente. */}
       <Text style={{ fontSize: labelSize }} className="text-second-text mb-1.5">

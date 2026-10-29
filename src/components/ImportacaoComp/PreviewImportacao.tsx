@@ -339,7 +339,7 @@ function PreviewImportacaoBase({
         {nomeArquivo}
       </Text>
 
-      {/* Conta de destino — trocável (ex: CSV do cartão para a conta-cartão). */}
+      {/* Conta de destino — trocável. */}
       <View className="mb-4">
         <SeletorConta
           label="Importar para a conta"

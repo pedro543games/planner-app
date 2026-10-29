@@ -141,7 +141,7 @@ export async function exportarPdf(filtros: FiltrosTransacao, nomeUsuario: string
   <table><tr><th>Categoria</th><th class="n">Entradas</th><th class="n">Saídas</th><th class="n">Qtd.</th></tr>${linhasCategoria}</table>
   <h2>Transações</h2>
   <table><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Conta</th><th class="n">Valor</th></tr>${linhasTransacao}</table>
-  <div class="rod">Gerado pelo Unify em ${dataIsoParaBR(dataHojeIso())}. Transferências entre contas aparecem na lista, mas não entram nos totais.</div>
+  <div class="rod">Gerado pelo Unify em ${dataIsoParaBR(dataHojeIso())}.</div>
 </body></html>`;
 
   const { uri } = await Print.printToFileAsync({ html });

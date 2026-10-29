@@ -13,7 +13,6 @@ export type ScreenType =
   | "metasConcluidas"
   | "recorrencias"
   | "notificacoes"
-  | "contas"
   | "categorias"
   | "relatorio";
 

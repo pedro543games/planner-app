@@ -5,7 +5,7 @@ import { moderateScale } from "@/utils/scale";
 import { useThemeColors } from "@/theme/useThemeColors";
 import { useContas } from "@/context/ContasContext";
 import { useDialogo } from "@/context/DialogoContext";
-import { SeletorConta, SeloConta } from "@/components/ContasComp/SeletorConta";
+import { SeloConta } from "@/components/ContasComp/SeletorConta";
 import { obterTransferencia, PernasTransferencia } from "@/database/contasQueries";
 
 type PropsInfo = {
@@ -19,6 +19,11 @@ type PropsInfo = {
  * Cabeçalho do modal de edição quando a transação é uma perna de
  * transferência: mostra "Conta A -> Conta B" e oferece desfazer o
  * vínculo (as duas linhas voltam a ser entrada/saída comuns).
+ *
+ * Transferências não são mais criadas pelo app (removidas na v0.7.0
+ * antes da publicação — causavam lançamentos duplicados). Este bloco
+ * fica só para quem já tem transferências salvas da versão de teste:
+ * dá para ver, editar, excluir as duas pontas ou desfazer o vínculo.
  */
 function InfoTransferenciaBase({ transferenciaId, desabilitado, onDesfeita }: PropsInfo) {
   const colors = useThemeColors();
@@ -88,81 +93,3 @@ function InfoTransferenciaBase({ transferenciaId, desabilitado, onDesfeita }: Pr
 }
 
 export const InfoTransferencia = memo(InfoTransferenciaBase);
-
-type PropsConverter = {
-  transacaoId: string;
-  bancoId: string | undefined;
-  tipo: "entrada" | "saida";
-  desabilitado: boolean;
-  onConvertida: () => void;
-};
-
-/**
- * "Isto é uma transferência entre minhas contas?" — escolhe a outra
- * conta; o app procura a contrapartida (mesmo valor, até 3 dias) e liga
- * as duas, ou cria a perna que falta.
- */
-function ConverterEmTransferenciaBase({ transacaoId, bancoId, tipo, desabilitado, onConvertida }: PropsConverter) {
-  const colors = useThemeColors();
-  const { converterEmTransferencia } = useContas();
-  const { confirmar, avisar } = useDialogo();
-  const [aberto, setAberto] = useState(false);
-
-  const converter = useCallback(
-    async (outraContaId: string, outraNome: string) => {
-      const ok = await confirmar({
-        titulo: "Marcar como transferência?",
-        mensagem:
-          tipo === "saida"
-            ? `Esta saída vira uma transferência para ${outraNome}. Se a entrada correspondente já existir lá, as duas são ligadas; senão, ela é criada.`
-            : `Esta entrada vira uma transferência vinda de ${outraNome}. Se a saída correspondente já existir lá, as duas são ligadas; senão, ela é criada.`,
-        textoConfirmar: "Marcar",
-      });
-      if (!ok) return;
-      try {
-        const r = await converterEmTransferencia(transacaoId, outraContaId);
-        await avisar({
-          titulo: "Pronto",
-          mensagem: r.criouContrapartida
-            ? `Criamos a contrapartida em ${outraNome}.`
-            : `Encontramos a contrapartida em ${outraNome} e ligamos as duas.`,
-        });
-        onConvertida();
-      } catch (e) {
-        await avisar({ titulo: "Não foi possível marcar", mensagem: e instanceof Error ? e.message : "Tente novamente." });
-      }
-    },
-    [confirmar, tipo, converterEmTransferencia, transacaoId, avisar, onConvertida]
-  );
-
-  if (!aberto) {
-    return (
-      <Pressable
-        onPress={() => setAberto(true)}
-        disabled={desabilitado}
-        className="flex-row items-center gap-1.5 mb-4 -mt-1"
-        hitSlop={6}
-        accessibilityRole="button"
-      >
-        <Ionicons name="swap-horizontal-outline" size={14} color={colors["active-icon"]} />
-        <Text style={{ fontSize: moderateScale(11), color: colors["active-icon"] }}>
-          É transferência entre suas contas?
-        </Text>
-      </Pressable>
-    );
-  }
-
-  return (
-    <View className="mb-4">
-      <SeletorConta
-        label={tipo === "saida" ? "Foi para qual conta?" : "Veio de qual conta?"}
-        contaId={null}
-        excluirId={bancoId}
-        onSelecionar={(c) => converter(c.id, c.nome)}
-        desabilitado={desabilitado}
-      />
-    </View>
-  );
-}
-
-export const ConverterEmTransferencia = memo(ConverterEmTransferenciaBase);

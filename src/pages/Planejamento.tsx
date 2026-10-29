@@ -48,7 +48,7 @@ export function Planejamento() {
   } = useFiltrosTransacao({ presetInicial: "esteMes" });
 
   // Contas para o filtro de banco — do ContasContext, então uma conta
-  // criada em Minhas contas já aparece aqui sem recarregar a tela.
+  // criada no import de OFX já aparece aqui sem recarregar a tela.
   const { contas: bancos } = useContas();
   const [modalPeriodoAberto, setModalPeriodoAberto] = useState(false);
 

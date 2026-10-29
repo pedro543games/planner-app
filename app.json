@@ -19,6 +19,12 @@
       },
       "predictiveBackGestureEnabled": false,
       "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
       "package": "com.unify.finance"
     },
     "web": {
@@ -68,7 +74,16 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "O Unify usa suas fotos apenas para definir a imagem de perfil, que fica salva só neste aparelho."
+          "photosPermission": "O Unify usa suas fotos apenas para definir a imagem de perfil, que fica salva só neste aparelho.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#8D51E6"
         }
       ]
     ],

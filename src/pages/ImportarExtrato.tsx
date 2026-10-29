@@ -1,4 +1,5 @@
-import { ScrollView, Text, View, Pressable, ActivityIndicator } from "react-native";
+import { ScrollView, Text, View, Pressable, ActivityIndicator, TextInput } from "react-native";
+import { useCallback, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useThemeColors } from "@/theme/useThemeColors";
 import { moderateScale } from "@/utils/scale";
@@ -10,6 +11,7 @@ import { ImportacaoConcluida } from "@/components/ImportacaoComp/ImportacaoConcl
 import { CabecalhoTela } from "@/components/common/CabecalhoTela";
 import { SeloConta } from "@/components/ContasComp/SeletorConta";
 import { useNavigation } from "@/context/NavigationContext";
+import { useDialogo } from "@/context/DialogoContext";
 import { useContas } from "@/context/ContasContext";
 import { ID_OFX_SEM_CONTA } from "@/database/parsers/OfxParser";
 
@@ -20,7 +22,8 @@ export function ImportarExtrato() {
   const buttonTextSize = moderateScale(14);
 
   const { goBack, navigate } = useNavigation();
-  const { contasAtivas, obterConta } = useContas();
+  const { contasAtivas, obterConta, criarConta } = useContas();
+  const { avisar } = useDialogo();
 
   const {
     estado,
@@ -36,6 +39,24 @@ export function ImportarExtrato() {
     confirmarImportacao,
     reiniciar,
   } = useImportacaoCsv();
+
+  // OFX de banco fora do catálogo sem conta ainda: cria uma conta só com
+  // o nome e segue para o preview com ela.
+  const [nomeNovaConta, setNomeNovaConta] = useState("");
+  const [criandoConta, setCriandoConta] = useState(false);
+  const criarContaEImportar = useCallback(async () => {
+    if (criandoConta || !nomeNovaConta.trim()) return;
+    setCriandoConta(true);
+    try {
+      const id = await criarConta(nomeNovaConta);
+      setNomeNovaConta("");
+      await selecionarContaDoOfx(id);
+    } catch (e) {
+      await avisar({ titulo: "Não foi possível criar a conta", mensagem: e instanceof Error ? e.message : "Tente novamente." });
+    } finally {
+      setCriandoConta(false);
+    }
+  }, [criandoConta, nomeNovaConta, criarConta, selecionarContaDoOfx, avisar]);
 
   const carregando = (texto: string) => (
     <View
@@ -107,8 +128,8 @@ export function ImportarExtrato() {
               Para qual conta é este extrato?
             </Text>
             <Text style={{ fontSize: emptySubtitleSize, color: colors["second-text"] }} className="mb-4">
-              {estado.resultadoParse.transacoes.length} transações em {estado.nomeArquivo}. Se a conta ainda não existe,
-              crie em Minhas contas.
+              {estado.resultadoParse.transacoes.length} transações em {estado.nomeArquivo}. Escolha a conta ou
+              informe o nome do banco para criar uma nova.
             </Text>
             <View className="gap-2">
               {contasAtivas.map((c) => (
@@ -127,12 +148,39 @@ export function ImportarExtrato() {
                 </Pressable>
               ))}
             </View>
-            <View className="flex-row justify-between mt-4">
-              <Pressable onPress={() => navigate("contas")} hitSlop={8}>
-                <Text style={{ fontSize: emptySubtitleSize, color: colors["active-icon"] }} className="font-Inter-Medium">
-                  + Criar conta
+            <View className="flex-row items-center gap-2 mt-4">
+              <TextInput
+                value={nomeNovaConta}
+                onChangeText={setNomeNovaConta}
+                placeholder="Nome do banco (ex.: Itaú)"
+                placeholderTextColor={colors["desactived-text"]}
+                style={{
+                  fontSize: emptySubtitleSize,
+                  color: colors["main-text"],
+                  backgroundColor: colors["input-background"],
+                  borderColor: colors["input-border"],
+                }}
+                className="flex-1 border rounded-xl px-3 py-2.5"
+                editable={!criandoConta}
+                maxLength={40}
+                returnKeyType="done"
+                onSubmitEditing={criarContaEImportar}
+                accessibilityLabel="Nome do banco da nova conta"
+              />
+              <Pressable
+                onPress={criarContaEImportar}
+                disabled={criandoConta || !nomeNovaConta.trim()}
+                style={{ backgroundColor: colors["active-icon"], opacity: criandoConta || !nomeNovaConta.trim() ? 0.5 : 1 }}
+                className="px-4 py-2.5 rounded-xl"
+                accessibilityRole="button"
+                accessibilityLabel="Criar conta e continuar"
+              >
+                <Text style={{ fontSize: emptySubtitleSize }} className="text-white font-Inter-SemiBold">
+                  {criandoConta ? "Criando..." : "Criar"}
                 </Text>
               </Pressable>
+            </View>
+            <View className="flex-row justify-end mt-4">
               <Pressable onPress={reiniciar} hitSlop={8}>
                 <Text style={{ fontSize: emptySubtitleSize, color: colors["desactived-text"] }}>Cancelar</Text>
               </Pressable>
@@ -170,7 +218,6 @@ export function ImportarExtrato() {
             totalSemCategoria={estado.totalSemCategoria}
             totalVinculadasMeta={estado.totalVinculadasMeta}
             totalDuplicadasIgnoradas={estado.totalDuplicadasIgnoradas}
-            sugestoesTransferencia={estado.sugestoesTransferencia}
             onRevisarSemCategoria={() => navigate("transations", { transacoesSemCategoria: true })}
             onVoltarInicio={goBack}
             onImportarOutro={reiniciar}

@@ -9,6 +9,8 @@
  * inverso: `cotacaoBrl = 1 / rates[X]` = quantos reais valem 1 unidade de X.
  */
 
+import { fetchComTimeout } from "@/utils/fetchComTimeout";
+
 // Rótulos em português das moedas que expomos. A ordem aqui é a ordem de
 // exibição no seletor. Só moedas que a Frankfurter suporta.
 export const NOMES_MOEDA: Record<string, string> = {
@@ -55,7 +57,7 @@ type RespostaFrankfurter = {
  * já está no banco.
  */
 export async function buscarCotacoesFrankfurter(): Promise<CotacaoRemota[]> {
-  const resposta = await fetch(URL);
+  const resposta = await fetchComTimeout(URL);
   if (!resposta.ok) {
     throw new Error(`Frankfurter respondeu ${resposta.status}`);
   }

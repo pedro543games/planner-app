@@ -34,10 +34,10 @@ export function SeloConta({ sigla, cor, tamanho = 24 }: { sigla: string; cor: st
 }
 
 /**
- * Dropdown de contas ativas (bancos do catálogo + personalizadas +
- * cartões). Substitui a lista fixa BANCOS_SUPORTADOS nos formulários —
- * é por aqui que "Outro banco" passa a existir: qualquer conta criada
- * em Minhas contas aparece.
+ * Dropdown de contas ativas (bancos do catálogo + contas criadas no
+ * import de OFX). Substitui a lista fixa BANCOS_SUPORTADOS nos
+ * formulários. Contas tipo cartão só existem em bancos da versão de
+ * teste (a criação foi removida), mas seguem identificadas aqui.
  */
 function SeletorContaBase({
   label,
@@ -111,7 +111,7 @@ function SeletorContaBase({
             <View className="py-1">
               {opcoes.length === 0 && (
                 <Text style={{ fontSize: textoSize, color: colors["second-text"] }} className="px-4 py-3">
-                  Nenhuma conta disponível. Crie uma em Minhas contas.
+                  Nenhuma conta disponível.
                 </Text>
               )}
               {opcoes.map((c, index) => {

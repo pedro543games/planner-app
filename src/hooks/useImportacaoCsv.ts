@@ -15,7 +15,6 @@ import { decodificarTextoExtrato } from "@/utils/decodificarTexto";
 import { ID_OFX_SEM_CONTA } from "@/database/parsers/OfxParser";
 import { ResultadoParse } from "@/database/parsers/TransacaoImportada";
 import { useContas } from "@/context/ContasContext";
-import { sugerirTransferencias, SugestaoTransferencia } from "@/database/contasQueries";
 
 // Uma transação categorizada automaticamente carrega junto o id da
 // categoria resolvida (ou null, se ficou sem categoria) — o preview
@@ -56,8 +55,7 @@ export type EstadoImportacao =
   | {
       fase: "preview";
       // Conta de DESTINO das transações (começa na conta do banco
-      // detectado; o usuário pode trocar — ex: CSV do cartão Nubank
-      // para a conta-cartão personalizada).
+      // detectado; o usuário pode trocar de conta no preview).
       bancoId: string;
       // Parser que leu o arquivo (nome exibido no topo do preview).
       parserId: string;
@@ -79,9 +77,6 @@ export type EstadoImportacao =
       totalSemCategoria: number;
       totalVinculadasMeta: number;
       totalDuplicadasIgnoradas: number;
-      // Pares saída/entrada de mesmo valor entre contas diferentes que
-      // envolvem as transações recém-importadas — o usuário decide ligar.
-      sugestoesTransferencia: SugestaoTransferencia[];
     }
   | { fase: "erro"; mensagem: string };
 
@@ -429,22 +424,12 @@ export function useImportacaoCsv() {
         await recarregarMetas();
       }
 
-      // Sugestões de transferência envolvendo o que acabou de entrar —
-      // acessório: se falhar, a importação já está salva.
-      let sugestoesTransferencia: SugestaoTransferencia[] = [];
-      try {
-        sugestoesTransferencia = await sugerirTransferencias(novosIds);
-      } catch (e) {
-        console.warn("[useImportacaoCsv] Falha ao sugerir transferências:", e);
-      }
-
       setEstado({
         fase: "concluido",
         totalImportado: selecionadas.length,
         totalSemCategoria,
         totalVinculadasMeta,
         totalDuplicadasIgnoradas,
-        sugestoesTransferencia,
       });
     } catch (e) {
       setEstado({

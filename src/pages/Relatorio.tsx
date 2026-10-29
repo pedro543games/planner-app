@@ -128,7 +128,7 @@ export function Relatorio() {
   return (
     <ScrollView className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
       <View className="flex-col gap-4">
-        <CabecalhoTela titulo="Relatório do mês" subtitulo="Comparado ao mês anterior. Transferências não entram." />
+        <CabecalhoTela titulo="Relatório do mês" subtitulo="Comparado ao mês anterior." />
 
         {/* Seletor de mês */}
         <View className="flex-row items-center justify-between">

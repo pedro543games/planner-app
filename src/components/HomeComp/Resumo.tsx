@@ -38,8 +38,8 @@ function ResumoBase() {
   // sparkline sem precisar sair e voltar para a Home.
   const { versaoDados } = useTransacoes();
 
-  // Saldo de cada conta (saldo inicial + entradas - saídas, com
-  // transferências) vem do ContasContext, que já recarrega a cada
+  // Saldo de cada conta (saldo inicial + entradas - saídas) vem do
+  // ContasContext, que já recarrega a cada
   // mudança de transação.
   const { contas, carregando } = useContas();
   const [bancosSelecionados, setBancosSelecionados] = useState<string[]>([]);
@@ -149,15 +149,6 @@ function ResumoBase() {
           </Pressable>
         </View>
         <View className="flex-row items-center">
-        <Pressable
-          onPress={() => navigate("contas")}
-          className="p-2 active:opacity-60"
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Minhas contas"
-        >
-          <Ionicons name="wallet-outline" color={colors["second-text"]} size={20} />
-        </Pressable>
         <Pressable
           onPress={handleImportarExtrato}
           className="p-2 active:opacity-60"

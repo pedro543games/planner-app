@@ -112,7 +112,6 @@ function IlustracaoBotaoMais({ c }: { c: PaletaCores }) {
   // Mesmas opções/ícones/cores do MenuAcaoRapida.
   const opcoes: { icone: keyof typeof Ionicons.glyphMap; titulo: string; cor: string }[] = [
     { icone: "add-circle-outline", titulo: "Nova transação", cor: c["active-icon"] },
-    { icone: "swap-horizontal-outline", titulo: "Transferência", cor: "#3B9CBD" },
     { icone: "document-attach-outline", titulo: "Importar extrato", cor: c["sucess-color"] },
     { icone: "flag-outline", titulo: "Nova meta", cor: c["warn-color"] },
     { icone: "calendar-outline", titulo: "Novo compromisso", cor: "#378ADD" },
@@ -170,38 +169,6 @@ function IlustracaoImportar({ c }: { c: PaletaCores }) {
         ))}
       </Cartao>
     </View>
-  );
-}
-
-function IlustracaoContas({ c }: { c: PaletaCores }) {
-  const contas = [
-    { sigla: "nu", cor: "#8D11DA", nome: "Nubank", valor: "R$ 2.180,00", sub: "saldo" },
-    { sigla: "CX", cor: "#0A5EB0", nome: "Caixa", valor: "R$ 1.940,00", sub: "saldo" },
-    { sigla: "CI", cor: "#EC0000", nome: "Cartão Itaú", valor: "R$ 860,00", sub: "fatura fecha dia 3" },
-  ];
-  return (
-    <Cartao c={c} className="w-64">
-      {contas.map((ct, i) => (
-        <View key={ct.nome} className={`flex-row items-center py-1.5 ${i > 0 ? "mt-0.5" : ""}`}>
-          <View style={{ backgroundColor: ct.cor }} className="w-7 h-7 rounded-lg items-center justify-center">
-            <Text style={{ fontSize: 10 }} className="text-white font-Inter-Bold">
-              {ct.sigla}
-            </Text>
-          </View>
-          <View className="ml-2 flex-1">
-            <TextoP c={c} cor={c["main-text"]} tam={11}>{ct.nome}</TextoP>
-            <TextoP c={c} tam={8}>{ct.sub}</TextoP>
-          </View>
-          <TextoP c={c} cor={i === 2 ? c["error-color"] : c["main-text"]} peso="semi" tam={11}>{ct.valor}</TextoP>
-        </View>
-      ))}
-      <View style={{ borderColor: c["lines-divisions"] }} className="border-t mt-1.5 pt-1.5 flex-row items-center">
-        <Ionicons name="swap-horizontal" size={12} color={c["active-icon"]} />
-        <View className="ml-1.5">
-          <TextoP c={c} tam={9}>Nubank → Caixa · transferência, não é gasto</TextoP>
-        </View>
-      </View>
-    </Cartao>
   );
 }
 
@@ -359,17 +326,6 @@ const SLIDES: Slide[] = [
       { icone: "flag-outline", texto: "Metas e compromissos abrem direto no Planejamento." },
     ],
     Ilustracao: IlustracaoBotaoMais,
-  },
-  {
-    id: "contas",
-    titulo: "Todas as suas contas",
-    texto: "Crie contas de qualquer banco, carteira e cartão de crédito. O saldo de cada uma bate com o do banco.",
-    dicas: [
-      { icone: "swap-horizontal-outline", texto: "Dinheiro entre suas contas é transferência: não conta como gasto." },
-      { icone: "card-outline", texto: "Cartão: veja a fatura aberta e use “Pagar fatura”." },
-      { icone: "wallet-outline", texto: "Minhas contas fica na carteira do card de saldo da Início." },
-    ],
-    Ilustracao: IlustracaoContas,
   },
   {
     id: "importar",

@@ -16,9 +16,6 @@ import { useDialogo } from "@/context/DialogoContext";
 type Props = {
   visivel: boolean;
   onFechar: () => void;
-  // "É uma transferência?" — fecha este modal e abre o de transferência
-  // já com a conta escolhida aqui como origem.
-  onTrocarParaTransferencia?: (origemId: string | null) => void;
 };
 
 /**
@@ -27,11 +24,10 @@ type Props = {
  * (entrada/saída) e a categoria. O detalhe/subtítulo antigo foi
  * removido; quando vazio, cai no nome da categoria.
  *
- * A conta é escolhida entre TODAS as contas ativas do usuário (bancos
- * do catálogo, contas personalizadas — "Outro banco" — e cartões), ver
- * SeletorConta / Minhas contas.
+ * A conta é escolhida entre as contas ativas (bancos do catálogo e as
+ * criadas na versão de teste, se existirem), ver SeletorConta.
  */
-function NovaTransacaoModalBase({ visivel, onFechar, onTrocarParaTransferencia }: Props) {
+function NovaTransacaoModalBase({ visivel, onFechar }: Props) {
   const colors = useThemeColors();
   const { avisar } = useDialogo();
   const titleSize = moderateScale(17);
@@ -113,7 +109,7 @@ function NovaTransacaoModalBase({ visivel, onFechar, onTrocarParaTransferencia }
         </Pressable>
       </View>
 
-      {/* CONTA — qualquer conta ativa (catálogo, personalizadas e cartões) */}
+      {/* CONTA */}
       <View className="mb-4">
         <SeletorConta
           label="Conta"
@@ -189,21 +185,6 @@ function NovaTransacaoModalBase({ visivel, onFechar, onTrocarParaTransferencia }
           </Text>
         </Pressable>
       </View>
-
-      {onTrocarParaTransferencia && (
-        <Pressable
-          onPress={() => onTrocarParaTransferencia(conta?.id ?? null)}
-          disabled={salvando}
-          className="flex-row items-center gap-1.5 mb-4 -mt-1"
-          hitSlop={6}
-          accessibilityRole="button"
-        >
-          <Ionicons name="swap-horizontal-outline" size={14} color={colors["active-icon"]} />
-          <Text style={{ fontSize: labelSize, color: colors["active-icon"] }}>
-            Movimentação entre suas contas? Use transferência
-          </Text>
-        </Pressable>
-      )}
 
       {/* CATEGORIA */}
       <View className="mb-5">

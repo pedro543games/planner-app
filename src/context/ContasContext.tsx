@@ -2,32 +2,28 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, R
 import { useTransacoes } from "@/context/TransacoesContext";
 import {
   listarContasComSaldo,
-  criarConta,
-  atualizarConta,
-  definirContaArquivada,
-  excluirConta,
-  ajustarSaldoAtual,
-  criarTransferencia,
+  criarContaSimples,
   atualizarTransferencia,
   excluirTransferencia,
   desfazerTransferencia,
-  vincularComoTransferencia,
-  converterEmTransferencia,
   ContaComSaldo,
-  NovaContaInput,
-  EdicaoContaInput,
-  NovaTransferenciaInput,
 } from "@/database/contasQueries";
 
 /**
- * Contas do usuário (bancos do catálogo + personalizadas + cartões) com
- * saldo, e as ações de conta/transferência.
+ * Contas (tabela `bancos`) com saldo — alimenta os filtros por banco, o
+ * card de saldo da Início e os seletores de conta.
+ *
+ * A tela "Minhas contas" (contas personalizadas, cartões, ajuste de
+ * saldo e transferências) foi removida antes da publicação. Sobrou:
+ * - `criarConta`: só nome, usada no import de OFX de banco fora do
+ *   catálogo;
+ * - editar/excluir/desfazer transferência: para quem já tem
+ *   transferências salvas da versão de teste (ver SecaoTransferencia).
  *
  * Fica DENTRO do TransacoesProvider: recarrega os saldos sempre que
  * `versaoDados` sobe (qualquer transação criada/editada/excluída), e
- * toda escrita daqui que mexe em transações (transferências, ajuste de
- * saldo) chama `recarregar()` do TransacoesContext — assim Home, listas
- * e gráficos reconsultam sozinhos.
+ * toda escrita daqui que mexe em transações chama `recarregar()` do
+ * TransacoesContext — assim Home, listas e gráficos reconsultam sozinhos.
  */
 type ContasContextValue = {
   contas: ContaComSaldo[]; // todas, inclusive arquivadas
@@ -35,17 +31,10 @@ type ContasContextValue = {
   carregando: boolean;
   obterConta: (id: string) => ContaComSaldo | undefined;
   recarregarContas: () => Promise<void>;
-  criarConta: (input: NovaContaInput) => Promise<string>;
-  editarConta: (id: string, campos: EdicaoContaInput) => Promise<void>;
-  arquivarConta: (id: string, arquivada: boolean) => Promise<void>;
-  excluirConta: (id: string) => Promise<void>;
-  ajustarSaldo: (id: string, saldoReal: number) => Promise<void>;
-  criarTransferencia: (input: NovaTransferenciaInput) => Promise<string>;
+  criarConta: (nome: string) => Promise<string>;
   editarTransferencia: (transferenciaId: string, campos: { valor: number; data: string; nome?: string }) => Promise<void>;
   excluirTransferencia: (transferenciaId: string) => Promise<void>;
   desfazerTransferencia: (transferenciaId: string) => Promise<void>;
-  vincularComoTransferencia: (idSaida: string, idEntrada: string) => Promise<void>;
-  converterEmTransferencia: (transacaoId: string, outraContaId: string) => Promise<{ criouContrapartida: boolean }>;
 };
 
 const ContasContext = createContext<ContasContextValue | null>(null);
@@ -54,8 +43,8 @@ export function ContasProvider({ children }: { children: ReactNode }) {
   const { versaoDados, recarregar, carregando: carregandoBancos } = useTransacoes();
   const [contas, setContas] = useState<ContaComSaldo[]>([]);
   const [carregando, setCarregando] = useState(true);
-  // Versão própria para escritas que não passam por transações (criar,
-  // editar, arquivar conta) — evita sinalizar mudança de transação à toa.
+  // Versão própria para escritas que não passam por transações (criar
+  // conta) — evita sinalizar mudança de transação à toa.
   const [versaoContas, setVersaoContas] = useState(0);
 
   useEffect(() => {
@@ -90,32 +79,9 @@ export function ContasProvider({ children }: { children: ReactNode }) {
       carregando,
       obterConta,
       recarregarContas,
-      criarConta: async (input) => {
-        const id = await criarConta(input);
+      criarConta: async (nome) => {
+        const id = await criarContaSimples(nome);
         await recarregarContas();
-        return id;
-      },
-      editarConta: async (id, campos) => {
-        await atualizarConta(id, campos);
-        await recarregarContas();
-      },
-      arquivarConta: async (id, arquivada) => {
-        await definirContaArquivada(id, arquivada);
-        await recarregarContas();
-      },
-      excluirConta: async (id) => {
-        await excluirConta(id);
-        await recarregarContas();
-      },
-      // Saldo inicial entra em todo saldo acumulado (Resumo/sparkline) —
-      // por isso sinaliza como mudança de dados, não só de conta.
-      ajustarSaldo: async (id, saldoReal) => {
-        await ajustarSaldoAtual(id, saldoReal);
-        await recarregar();
-      },
-      criarTransferencia: async (input) => {
-        const id = await criarTransferencia(input);
-        await recarregar();
         return id;
       },
       editarTransferencia: async (transferenciaId, campos) => {
@@ -129,15 +95,6 @@ export function ContasProvider({ children }: { children: ReactNode }) {
       desfazerTransferencia: async (transferenciaId) => {
         await desfazerTransferencia(transferenciaId);
         await recarregar();
-      },
-      vincularComoTransferencia: async (idSaida, idEntrada) => {
-        await vincularComoTransferencia(idSaida, idEntrada);
-        await recarregar();
-      },
-      converterEmTransferencia: async (transacaoId, outraContaId) => {
-        const r = await converterEmTransferencia(transacaoId, outraContaId);
-        await recarregar();
-        return { criouContrapartida: r.criouContrapartida };
       },
     }),
     [contas, contasAtivas, carregando, obterConta, recarregarContas, recarregar]

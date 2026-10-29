@@ -16,7 +16,6 @@ import { Agenda } from "../pages/Agenda";
 import { MetasConcluidas } from "../pages/MetasConcluidas";
 import { Recorrencias } from "../pages/Recorrencias";
 import { Notificacoes } from "../pages/Notificacoes";
-import { Contas } from "../pages/Contas";
 import { Categorias } from "../pages/Categorias";
 import { Relatorio } from "../pages/Relatorio";
 import { ouvirToqueEmNotificacao } from "@/database/notificacoes";
@@ -41,7 +40,6 @@ const Screens = {
   metasConcluidas: MetasConcluidas,
   recorrencias: Recorrencias,
   notificacoes: Notificacoes,
-  contas: Contas,
   categorias: Categorias,
   relatorio: Relatorio,
 };
@@ -51,7 +49,7 @@ export default function AppIndex() {
   const { activeScreen, navigate, goBack } = useNavigation();
 
   const [menuAcaoAberto, setMenuAcaoAberto] = useState(false);
-  const { abrir: abrirNovaTransacao, abrirTransferencia } = useNovaTransacao();
+  const { abrir: abrirNovaTransacao } = useNovaTransacao();
 
   // Gate de primeira abertura: enquanto `null`, ainda estamos checando a
   // flag (não renderiza nada); `true` mostra o onboarding; `false` segue
@@ -151,7 +149,6 @@ export default function AppIndex() {
     "metasConcluidas",
     "recorrencias",
     "notificacoes",
-    "contas",
     "categorias",
     "relatorio",
   ];
@@ -173,9 +170,6 @@ export default function AppIndex() {
         case "novaTransacao":
           abrirNovaTransacao();
           break;
-        case "transferencia":
-          abrirTransferencia();
-          break;
         case "importarExtrato":
           navigate("importarExtrato");
           break;
@@ -185,7 +179,7 @@ export default function AppIndex() {
           break;
       }
     },
-    [navigate, abrirNovaTransacao, abrirTransferencia]
+    [navigate, abrirNovaTransacao]
   );
 
   let conteudo;

@@ -12,6 +12,8 @@
  * que é o formato que o simulador de investimento consome.
  */
 
+import { fetchComTimeout } from "@/utils/fetchComTimeout";
+
 type UnidadeSerie = "anual" | "mensal";
 
 export type SerieTaxa = {
@@ -58,7 +60,7 @@ function normalizarParaAnual(valor: number, unidade: UnidadeSerie): number {
 
 async function buscarSerie(serie: SerieTaxa): Promise<TaxaRemota | null> {
   const url = `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${serie.serieBcb}/dados/ultimos/1?formato=json`;
-  const resposta = await fetch(url);
+  const resposta = await fetchComTimeout(url);
   if (!resposta.ok) {
     throw new Error(`BCB série ${serie.serieBcb} respondeu ${resposta.status}`);
   }

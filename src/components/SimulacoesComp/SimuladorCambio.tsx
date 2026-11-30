@@ -7,7 +7,9 @@ import {
   CampoDropdown,
   OpcaoDropdown,
 } from "@/components/SimulacoesComp/CamposSimulacao";
-import { StatTilesSimulacao, CORES_TILE } from "@/components/SimulacoesComp/StatTilesSimulacao";
+import { DetalhesSimulacao } from "@/components/SimulacoesComp/StatTilesSimulacao";
+import { ResultadoDestaque } from "@/components/SimulacoesComp/ResultadoDestaque";
+import { corDoTipo } from "@/components/SimulacoesComp/SeletorTipoSimulacao";
 import { BlocoAcoesSimulacao } from "@/components/SimulacoesComp/BlocoAcoesSimulacao";
 import { simularCambio, ParametrosCambio } from "@/utils/simulacoes";
 import { FormatToCurrency } from "@/utils/formatNumber";
@@ -34,43 +36,56 @@ function SimuladorCambioBase({ parametrosIniciais }: Props) {
   const tituloSecaoSize = moderateScale(15);
   const legendaSize = moderateScale(11);
 
-  const { cotacoes, carregando: carregandoCotacoes, atualizando, ultimaAtualizacao } = useCotacoes();
+  const {
+    cotacoes,
+    carregando: carregandoCotacoes,
+    atualizando,
+    ultimaAtualizacao,
+  } = useCotacoes();
 
   const opcoesMoeda: OpcaoDropdown<string>[] = useMemo(
-    () => cotacoes.map((c) => ({ valor: c.codigo, rotulo: `${c.codigo} — ${c.nome}` })),
-    [cotacoes]
+    () =>
+      cotacoes.map((c) => ({
+        valor: c.codigo,
+        rotulo: `${c.codigo} — ${c.nome}`,
+      })),
+    [cotacoes],
   );
 
-  const [moedaCodigo, setMoedaCodigo] = useState(parametrosIniciais?.moedaCodigo ?? "USD");
+  const [moedaCodigo, setMoedaCodigo] = useState(
+    parametrosIniciais?.moedaCodigo ?? "USD",
+  );
   const [valorBrl, setValorBrl] = useState(parametrosIniciais?.valorBrl ?? 0);
   const [iofPct, setIofPct] = useState(parametrosIniciais?.iofPct ?? 3.5);
-  const [spreadPct, setSpreadPct] = useState(parametrosIniciais?.spreadPct ?? 0);
+  const [spreadPct, setSpreadPct] = useState(
+    parametrosIniciais?.spreadPct ?? 0,
+  );
 
   const cotacaoAtual = cotacoes.find((c) => c.codigo === moedaCodigo);
   // Se a moeda escolhida não está mais no histórico (ex: simulação antiga),
   // cai na cotação salva junto da simulação.
   const cotacao = cotacaoAtual?.cotacaoBrl ?? parametrosIniciais?.cotacao ?? 0;
 
-  const parametros: ParametrosCambio = { moedaCodigo, valorBrl, cotacao, iofPct, spreadPct };
+  const parametros: ParametrosCambio = {
+    moedaCodigo,
+    valorBrl,
+    cotacao,
+    iofPct,
+    spreadPct,
+  };
   const resultado = useMemo(() => simularCambio(parametros), [parametros]);
 
-  const tiles = [
+  const cor = corDoTipo("cambio");
+  const vazio = valorBrl <= 0 || cotacao <= 0;
+
+  // "Você recebe" vai para o destaque; o resto fica nos detalhes.
+  const detalhes = [
     {
-      icone: "swap-horizontal-outline" as const,
-      cor: CORES_TILE[0],
-      rotulo: `Você recebe em ${moedaCodigo}`,
-      valor: formatarMoedaEstrangeira(resultado.valorConvertido, moedaCodigo),
-    },
-    {
-      icone: "pricetag-outline" as const,
-      cor: CORES_TILE[3],
       rotulo: "Cotação efetiva (com spread)",
       valor: FormatToCurrency(resultado.cotacaoEfetiva),
     },
-    { icone: "receipt-outline" as const, cor: CORES_TILE[2], rotulo: "IOF", valor: FormatToCurrency(resultado.custoIof) },
+    { rotulo: "IOF", valor: FormatToCurrency(resultado.custoIof) },
     {
-      icone: "remove-circle-outline" as const,
-      cor: CORES_TILE[1],
       rotulo: "Custo total",
       valor: `${FormatToCurrency(resultado.custoTotal)} (${resultado.custoTotalPct.toFixed(1)}%)`,
     },
@@ -78,19 +93,38 @@ function SimuladorCambioBase({ parametrosIniciais }: Props) {
 
   return (
     <View className="flex-col gap-4">
+      {/* RESULTADO EM DESTAQUE — acima do formulário, muda enquanto digita */}
+      <ResultadoDestaque
+        cor={cor}
+        rotulo={`Você recebe em ${moedaCodigo}`}
+        valor={resultado.valorConvertido}
+        formatar={(v) => formatarMoedaEstrangeira(v, moedaCodigo)}
+        resumo={`por ${FormatToCurrency(valorBrl)} · cotação efetiva ${FormatToCurrency(resultado.cotacaoEfetiva)}`}
+        vazio={vazio}
+        textoVazio={
+          cotacao <= 0
+            ? "Sem cotação desta moeda ainda — conecte-se à internet e reabra o app."
+            : "Informe quanto você tem para gastar em reais."
+        }
+      />
+
       <View className="bg-card-background border border-lines-divisions rounded-xl p-4">
-        <Text style={{ fontSize: tituloSecaoSize }} className="text-main-text font-Inter-Medium mb-1">
-          Simulação de câmbio
-        </Text>
-        <Text style={{ fontSize: legendaSize }} className="text-second-text mb-4">
-          Veja quanto de moeda estrangeira o seu dinheiro compra, já com IOF e spread.
+        <Text
+          style={{ fontSize: tituloSecaoSize }}
+          className="text-main-text font-Inter-Medium mb-3"
+        >
+          Seus dados
         </Text>
 
         <View className="mb-4">
           <CampoDropdown
             label="Moeda que quero comprar"
             valor={moedaCodigo}
-            opcoes={opcoesMoeda.length > 0 ? opcoesMoeda : [{ valor: moedaCodigo, rotulo: moedaCodigo }]}
+            opcoes={
+              opcoesMoeda.length > 0
+                ? opcoesMoeda
+                : [{ valor: moedaCodigo, rotulo: moedaCodigo }]
+            }
             onChange={setMoedaCodigo}
             alturaMaxima={moderateScale(240)}
           />
@@ -99,14 +133,24 @@ function SimuladorCambioBase({ parametrosIniciais }: Props) {
         {/* Cotação de mercado — vem do histórico, não é editável */}
         <View className="bg-input-background border border-lines-divisions rounded-xl p-3 mb-4 flex-row items-center justify-between">
           <View>
-            <Text style={{ fontSize: legendaSize }} className="text-second-text">
+            <Text
+              style={{ fontSize: legendaSize }}
+              className="text-second-text"
+            >
               Cotação de mercado (1 {moedaCodigo})
             </Text>
-            <Text style={{ fontSize: moderateScale(15) }} className="text-main-text font-Inter-SemiBold mt-0.5">
+            <Text
+              style={{ fontSize: moderateScale(15) }}
+              className="text-main-text font-Inter-SemiBold mt-0.5"
+            >
               {FormatToCurrency(cotacao)}
             </Text>
           </View>
-          <Text style={{ fontSize: moderateScale(9) }} className="text-desactived-text text-right" numberOfLines={2}>
+          <Text
+            style={{ fontSize: moderateScale(9) }}
+            className="text-desactived-text text-right"
+            numberOfLines={2}
+          >
             {carregandoCotacoes
               ? "carregando..."
               : atualizando
@@ -117,45 +161,72 @@ function SimuladorCambioBase({ parametrosIniciais }: Props) {
           </Text>
         </View>
 
-        <CampoMoeda label="Quanto tenho para gastar (BRL)" valor={valorBrl} onChange={setValorBrl} />
+        <CampoMoeda
+          label="Quanto tenho para gastar (BRL)"
+          valor={valorBrl}
+          onChange={setValorBrl}
+        />
 
         <View className="flex-row gap-3 mt-4">
-          <CampoDropdown label="IOF" valor={iofPct} opcoes={PRESETS_IOF} onChange={setIofPct} />
-          <CampoNumero label="Spread do banco" valor={spreadPct} onChange={setSpreadPct} decimais={2} sufixo="%" />
+          <CampoDropdown
+            label="IOF"
+            valor={iofPct}
+            opcoes={PRESETS_IOF}
+            onChange={setIofPct}
+          />
+          <CampoNumero
+            label="Spread do banco"
+            valor={spreadPct}
+            onChange={setSpreadPct}
+            decimais={2}
+            sufixo="%"
+          />
         </View>
       </View>
 
-      <View className="bg-card-background border border-lines-divisions rounded-xl p-4">
-        <Text style={{ fontSize: tituloSecaoSize }} className="text-main-text font-Inter-Medium mb-3">
-          Resultado da simulação
-        </Text>
+      {/* DETALHES + AÇÕES — só com dados para mostrar (sem gráfico reto de R$ 0). */}
+      {!vazio && (
+        <>
+          {/* RESULTADO */}
+          <View className="bg-card-background border border-lines-divisions rounded-xl p-4">
+            <Text
+              style={{ fontSize: tituloSecaoSize }}
+              className="text-main-text font-Inter-Medium mb-3"
+            >
+              Detalhes
+            </Text>
 
-        <StatTilesSimulacao tiles={tiles} />
+            <DetalhesSimulacao itens={detalhes} />
 
-        <Text style={{ fontSize: legendaSize }} className="text-desactived-text mt-4">
-          {ultimaAtualizacao
-            ? `Cotações do Banco Central Europeu (Frankfurter), atualizadas ao abrir o app. IOF e spread variam por instituição.`
-            : `Sem cotações baixadas ainda — conecte-se à internet e reabra o app para atualizar.`}
-        </Text>
-      </View>
+            <Text
+              style={{ fontSize: legendaSize }}
+              className="text-desactived-text mt-4"
+            >
+              {ultimaAtualizacao
+                ? `Cotações do Banco Central Europeu (Frankfurter), atualizadas ao abrir o app. IOF e spread variam por instituição.`
+                : `Sem cotações baixadas ainda — conecte-se à internet e reabra o app para atualizar.`}
+            </Text>
+          </View>
 
-      <BlocoAcoesSimulacao
-        tipo="cambio"
-        parametros={parametros}
-        resultado={resultado}
-        tituloPadrao={`Câmbio ${moedaCodigo}`}
-        textoCompartilhar={[
-          "Simulação de câmbio — Unify",
-          `Moeda: ${moedaCodigo}${cotacaoAtual ? ` (${cotacaoAtual.nome})` : ""}`,
-          `Cotação de mercado: ${FormatToCurrency(cotacao)}`,
-          `Valor: ${FormatToCurrency(valorBrl)}`,
-          `IOF: ${iofPct}%  |  Spread: ${spreadPct}%`,
-          "",
-          `Você recebe: ${formatarMoedaEstrangeira(resultado.valorConvertido, moedaCodigo)}`,
-          `Cotação efetiva: ${FormatToCurrency(resultado.cotacaoEfetiva)}`,
-          `Custo total: ${FormatToCurrency(resultado.custoTotal)} (${resultado.custoTotalPct.toFixed(1)}%)`,
-        ].join("\n")}
-      />
+          <BlocoAcoesSimulacao
+            tipo="cambio"
+            parametros={parametros}
+            resultado={resultado}
+            tituloPadrao={`Câmbio ${moedaCodigo}`}
+            textoCompartilhar={[
+              "Simulação de câmbio — Unify",
+              `Moeda: ${moedaCodigo}${cotacaoAtual ? ` (${cotacaoAtual.nome})` : ""}`,
+              `Cotação de mercado: ${FormatToCurrency(cotacao)}`,
+              `Valor: ${FormatToCurrency(valorBrl)}`,
+              `IOF: ${iofPct}%  |  Spread: ${spreadPct}%`,
+              "",
+              `Você recebe: ${formatarMoedaEstrangeira(resultado.valorConvertido, moedaCodigo)}`,
+              `Cotação efetiva: ${FormatToCurrency(resultado.cotacaoEfetiva)}`,
+              `Custo total: ${FormatToCurrency(resultado.custoTotal)} (${resultado.custoTotalPct.toFixed(1)}%)`,
+            ].join("\n")}
+          />
+        </>
+      )}
     </View>
   );
 }

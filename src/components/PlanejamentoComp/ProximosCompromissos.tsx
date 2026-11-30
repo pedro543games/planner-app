@@ -159,7 +159,7 @@ function ProximosCompromissosBase() {
         const ok = await confirmar({
           titulo: "Remover pagamento?",
           mensagem:
-            "Isso remove apenas o vínculo com a transação e o compromisso volta a ficar pendente. A transação em si não é alterada nem excluída.",
+            "Isso remove apenas o vínculo com a transação e a conta volta a ficar pendente. A transação em si não é alterada nem excluída.",
           textoConfirmar: "Remover",
           destrutivo: true,
         });

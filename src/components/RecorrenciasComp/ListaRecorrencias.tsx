@@ -2,7 +2,9 @@ import { useThemeColors } from "@/theme/useThemeColors";
 import { moderateScale } from "@/utils/scale";
 import { FormatToCurrency } from "@/utils/formatNumber";
 import { Ionicons } from "@expo/vector-icons";
-import { View, Text, Pressable, Switch, ActivityIndicator } from "react-native";
+import { View, Text, Pressable } from "react-native";
+import { Carregando } from "@/components/common/Carregando";
+import { Interruptor } from "@/components/common/Interruptor";
 import { memo, useCallback, useMemo, useState } from "react";
 import { useRecorrencias } from "@/context/RecorrenciasContext";
 import { Recorrencia, CamposRecorrencia } from "@/database/recorrenciasQueries";
@@ -67,11 +69,10 @@ const RecorrenciaItem = memo(function RecorrenciaItem({
         </Text>
       </View>
 
-      <Switch
-        value={recorrencia.ativa}
-        onValueChange={() => onAlternarAtiva(recorrencia)}
-        trackColor={{ false: colors["input-border"], true: colors["active-icon"] }}
-        thumbColor="#fff"
+      <Interruptor
+        valor={recorrencia.ativa}
+        onAlternar={() => onAlternarAtiva(recorrencia)}
+        corDesligado={colors["input-border"]}
         accessibilityLabel={recorrencia.ativa ? "Desativar recorrência" : "Ativar recorrência"}
       />
     </Pressable>
@@ -200,7 +201,7 @@ function ListaRecorrenciasBase() {
 
       {carregando ? (
         <View className="items-center py-10">
-          <ActivityIndicator color={colors["active-icon"]} />
+          <Carregando />
         </View>
       ) : recorrencias.length === 0 ? (
         <View className="items-center py-10">

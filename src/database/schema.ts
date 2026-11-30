@@ -33,7 +33,8 @@
  *   FOREIGN KEY (banco_id) REFERENCES bancos(id)
  * );
  *
- * Índices: idx_transacoes_criado_em, idx_transacoes_id_externo, idx_transacoes_data
+ * Índices: idx_transacoes_criado_em, idx_transacoes_id_externo, idx_transacoes_data_criado,
+ * idx_transacoes_resumo (cobertura p/ resumos por período), idx_transacoes_transferencia (parcial)
  */
 
 export {};

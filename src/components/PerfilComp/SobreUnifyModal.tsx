@@ -28,7 +28,11 @@ function formatarData(iso: string | null): string {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
+  return d.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
 }
 
 type Props = {
@@ -45,15 +49,24 @@ function SobreUnifyModalBase({ visivel, onFechar }: Props) {
   const corpoSize = moderateScale(12);
 
   const temCommit = changelog.hash != null;
-  const corpoLimpo = temCommit && changelog.corpo ? limparCorpo(changelog.corpo) : "";
+  const corpoLimpo =
+    temCommit && changelog.corpo ? limparCorpo(changelog.corpo) : "";
 
   return (
     <ModalCentralizado visivel={visivel} onFechar={onFechar}>
       <View className="flex-row justify-between items-center mb-1">
-        <Text style={{ fontSize: tituloSize }} className="text-main-text font-Inter-SemiBold">
+        <Text
+          style={{ fontSize: tituloSize }}
+          className="text-main-text font-Inter-SemiBold"
+        >
           Sobre a Unify
         </Text>
-        <Pressable onPress={onFechar} hitSlop={10} accessibilityRole="button" accessibilityLabel="Fechar">
+        <Pressable
+          onPress={onFechar}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Fechar"
+        >
           <Ionicons name="close" color={colors["second-text"]} size={22} />
         </Pressable>
       </View>

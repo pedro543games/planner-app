@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { ScrollView, Text, View, Pressable, ActivityIndicator } from "react-native";
+import { ScrollView, Text, View, Pressable } from "react-native";
+import { Carregando } from "@/components/common/Carregando";
 import { Ionicons } from "@expo/vector-icons";
 import { moderateScale } from "@/utils/scale";
 import { useThemeColors, PaletaCores } from "@/theme/useThemeColors";
 import { CabecalhoTela } from "@/components/common/CabecalhoTela";
-import { useNavigation } from "@/context/NavigationContext";
+import { useNavegacaoParams } from "@/context/NavigationContext";
 import { useTransacoes } from "@/context/TransacoesContext";
 import {
   calcularResumoReceitasDespesas,
@@ -54,7 +55,7 @@ type Dados = {
  */
 export function Relatorio() {
   const colors = useThemeColors();
-  const { params } = useNavigation();
+  const params = useNavegacaoParams();
   const { versaoDados } = useTransacoes();
 
   const mesAtualReal = dataHojeIso().slice(0, 7);
@@ -150,7 +151,7 @@ export function Relatorio() {
 
         {carregando ? (
           <View className="items-center py-10">
-            <ActivityIndicator color={colors["active-icon"]} />
+            <Carregando />
           </View>
         ) : (
           <ConteudoRelatorio dados={dados!} destaques={destaques} colors={colors} />

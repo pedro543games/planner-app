@@ -23,7 +23,13 @@ type Props = {
  * "Compartilhar" (abre um menu com texto ou PDF — sem precisar salvar
  * antes). Salvar abre um modal para o usuário nomear a simulação.
  */
-function BlocoAcoesSimulacaoBase({ tipo, parametros, resultado, tituloPadrao, textoCompartilhar }: Props) {
+function BlocoAcoesSimulacaoBase({
+  tipo,
+  parametros,
+  resultado,
+  tituloPadrao,
+  textoCompartilhar,
+}: Props) {
   const colors = useThemeColors();
   const botaoTextSize = moderateScale(13);
   const { salvarSimulacao } = useSimulacoes();
@@ -41,7 +47,10 @@ function BlocoAcoesSimulacaoBase({ tipo, parametros, resultado, tituloPadrao, te
     try {
       await Share.share({ message: textoCompartilhar });
     } catch {
-      await avisar({ titulo: "Não foi possível compartilhar", mensagem: "Tente novamente." });
+      await avisar({
+        titulo: "Não foi possível compartilhar",
+        mensagem: "Tente novamente.",
+      });
     }
   }, [textoCompartilhar, avisar]);
 
@@ -63,12 +72,16 @@ function BlocoAcoesSimulacaoBase({ tipo, parametros, resultado, tituloPadrao, te
       if (!ok) {
         await avisar({
           titulo: "Indisponível",
-          mensagem: "O compartilhamento de arquivos não está disponível neste aparelho.",
+          mensagem:
+            "O compartilhamento de arquivos não está disponível neste aparelho.",
         });
       }
       setMenuCompartilharAberto(false);
     } catch {
-      await avisar({ titulo: "Não foi possível gerar o PDF", mensagem: "Tente novamente." });
+      await avisar({
+        titulo: "Não foi possível gerar o PDF",
+        mensagem: "Tente novamente.",
+      });
     } finally {
       setGerandoPdf(false);
     }
@@ -86,11 +99,22 @@ function BlocoAcoesSimulacaoBase({ tipo, parametros, resultado, tituloPadrao, te
       await salvarSimulacao(tipo, nome, parametros, resultado);
       setModalAberto(false);
     } catch {
-      await avisar({ titulo: "Não foi possível salvar", mensagem: "Ocorreu um erro ao salvar a simulação. Tente novamente." });
+      await avisar({
+        titulo: "Não foi possível salvar",
+        mensagem: "Ocorreu um erro ao salvar a simulação. Tente novamente.",
+      });
     } finally {
       setSalvando(false);
     }
-  }, [titulo, tituloPadrao, salvarSimulacao, tipo, parametros, resultado, avisar]);
+  }, [
+    titulo,
+    tituloPadrao,
+    salvarSimulacao,
+    tipo,
+    parametros,
+    resultado,
+    avisar,
+  ]);
 
   return (
     <View className="flex-row gap-3">
@@ -101,7 +125,10 @@ function BlocoAcoesSimulacaoBase({ tipo, parametros, resultado, tituloPadrao, te
         accessibilityLabel="Salvar simulação"
       >
         <Ionicons name="bookmark-outline" color="#fff" size={16} />
-        <Text style={{ fontSize: botaoTextSize }} className="text-white font-Inter-SemiBold">
+        <Text
+          style={{ fontSize: botaoTextSize }}
+          className="text-white font-Inter-SemiBold"
+        >
           Salvar
         </Text>
       </Pressable>
@@ -112,8 +139,15 @@ function BlocoAcoesSimulacaoBase({ tipo, parametros, resultado, tituloPadrao, te
         accessibilityRole="button"
         accessibilityLabel="Compartilhar simulação"
       >
-        <Ionicons name="share-outline" color={colors["active-icon"]} size={16} />
-        <Text style={{ fontSize: botaoTextSize }} className="text-active-icon font-Inter-Medium">
+        <Ionicons
+          name="share-outline"
+          color={colors["active-icon"]}
+          size={16}
+        />
+        <Text
+          style={{ fontSize: botaoTextSize }}
+          className="text-active-icon font-Inter-Medium"
+        >
           Compartilhar
         </Text>
       </Pressable>
@@ -124,10 +158,16 @@ function BlocoAcoesSimulacaoBase({ tipo, parametros, resultado, tituloPadrao, te
         onFechar={() => setMenuCompartilharAberto(false)}
         bloquearFechamentoExterno={gerandoPdf}
       >
-        <Text style={{ fontSize: moderateScale(17) }} className="text-main-text font-Inter-SemiBold mb-1">
+        <Text
+          style={{ fontSize: moderateScale(17) }}
+          className="text-main-text font-Inter-SemiBold mb-1"
+        >
           Compartilhar simulação
         </Text>
-        <Text style={{ fontSize: moderateScale(11) }} className="text-second-text mb-4">
+        <Text
+          style={{ fontSize: moderateScale(11) }}
+          className="text-second-text mb-4"
+        >
           Como você quer compartilhar?
         </Text>
 
@@ -138,20 +178,33 @@ function BlocoAcoesSimulacaoBase({ tipo, parametros, resultado, tituloPadrao, te
           accessibilityRole="button"
           accessibilityLabel="Compartilhar como texto"
         >
-          <View style={{ backgroundColor: `${colors["active-icon"]}22` }} className="w-9 h-9 rounded-lg items-center justify-center">
-            <Ionicons name="chatbox-ellipses-outline" color={colors["active-icon"]} size={18} />
+          <View
+            style={{ backgroundColor: `${colors["active-icon"]}22` }}
+            className="w-9 h-9 rounded-lg items-center justify-center"
+          >
+            <Ionicons
+              name="chatbox-ellipses-outline"
+              color={colors["active-icon"]}
+              size={18}
+            />
           </View>
           <View className="flex-1">
-            <Text style={{ fontSize: moderateScale(14) }} className="text-main-text font-Inter-Medium">
+            <Text
+              style={{ fontSize: moderateScale(14) }}
+              className="text-main-text font-Inter-Medium"
+            >
               Como texto
             </Text>
-            <Text style={{ fontSize: moderateScale(11) }} className="text-desactived-text">
+            <Text
+              style={{ fontSize: moderateScale(11) }}
+              className="text-desactived-text"
+            >
               Resumo em mensagem
             </Text>
           </View>
         </Pressable>
 
-        <View className="h-px bg-lines-divisions/60" />
+        <View className="h-px bg-lines-divisions-60" />
 
         <Pressable
           onPress={handleCompartilharPdf}
@@ -160,25 +213,48 @@ function BlocoAcoesSimulacaoBase({ tipo, parametros, resultado, tituloPadrao, te
           accessibilityRole="button"
           accessibilityLabel="Compartilhar como PDF"
         >
-          <View style={{ backgroundColor: `${colors["active-icon"]}22` }} className="w-9 h-9 rounded-lg items-center justify-center">
-            <Ionicons name="document-outline" color={colors["active-icon"]} size={18} />
+          <View
+            style={{ backgroundColor: `${colors["active-icon"]}22` }}
+            className="w-9 h-9 rounded-lg items-center justify-center"
+          >
+            <Ionicons
+              name="document-outline"
+              color={colors["active-icon"]}
+              size={18}
+            />
           </View>
           <View className="flex-1">
-            <Text style={{ fontSize: moderateScale(14) }} className="text-main-text font-Inter-Medium">
+            <Text
+              style={{ fontSize: moderateScale(14) }}
+              className="text-main-text font-Inter-Medium"
+            >
               {gerandoPdf ? "Gerando PDF..." : "Como PDF"}
             </Text>
-            <Text style={{ fontSize: moderateScale(11) }} className="text-desactived-text">
+            <Text
+              style={{ fontSize: moderateScale(11) }}
+              className="text-desactived-text"
+            >
               Documento de 1 página
             </Text>
           </View>
         </Pressable>
       </ModalCentralizado>
 
-      <ModalCentralizado visivel={modalAberto} onFechar={() => setModalAberto(false)} bloquearFechamentoExterno={salvando}>
-        <Text style={{ fontSize: moderateScale(17) }} className="text-main-text font-Inter-SemiBold mb-4">
+      <ModalCentralizado
+        visivel={modalAberto}
+        onFechar={() => setModalAberto(false)}
+        bloquearFechamentoExterno={salvando}
+      >
+        <Text
+          style={{ fontSize: moderateScale(17) }}
+          className="text-main-text font-Inter-SemiBold mb-4"
+        >
           Salvar simulação
         </Text>
-        <Text style={{ fontSize: moderateScale(11) }} className="text-second-text mb-1.5">
+        <Text
+          style={{ fontSize: moderateScale(11) }}
+          className="text-second-text mb-1.5"
+        >
           Nome
         </Text>
         <TextInput
@@ -194,10 +270,13 @@ function BlocoAcoesSimulacaoBase({ tipo, parametros, resultado, tituloPadrao, te
         <Pressable
           onPress={handleConfirmarSalvar}
           disabled={salvando}
-          className={`w-full py-3.5 rounded-xl items-center justify-center ${salvando ? "bg-active-icon/30" : "bg-active-icon active:opacity-80"}`}
+          className={`w-full py-3.5 rounded-xl items-center justify-center ${salvando ? "bg-active-icon-30" : "bg-active-icon active:opacity-80"}`}
           accessibilityRole="button"
         >
-          <Text style={{ fontSize: moderateScale(14) }} className="text-white font-Inter-SemiBold">
+          <Text
+            style={{ fontSize: moderateScale(14) }}
+            className="text-white font-Inter-SemiBold"
+          >
             {salvando ? "Salvando..." : "Salvar"}
           </Text>
         </Pressable>

@@ -636,6 +636,36 @@ const MIGRATIONS: Migration[] = [
       );
     },
   },
+  {
+    versao: 26,
+    descricao:
+      "Índices de desempenho em transacoes: (1) idx_transacoes_transferencia vira índice PARCIAL (só linhas com transferencia_id) — como quase toda transação tem o campo NULL, o SQLite usava esse índice para `transferencia_id IS NULL` e acabava lendo a tabela inteira nos resumos; (2) índice de cobertura (data, transferencia_id, tipo, categoria_id, banco_id, valor) para os resumos por período (gráfico por categoria, receitas x despesas, evolução mensal) não precisarem abrir a linha; (3) (data DESC, criado_em DESC) para a listagem paginada não precisar ordenar. Medido localmente com 20 mil transações: resumo do mês ~9x mais rápido, evolução ~2x.",
+    async executar(db) {
+      await db.execAsync(`DROP INDEX IF EXISTS idx_transacoes_transferencia;`);
+      await db.execAsync(
+        `CREATE INDEX IF NOT EXISTS idx_transacoes_transferencia ON transacoes (transferencia_id) WHERE transferencia_id IS NOT NULL;`
+      );
+      await db.execAsync(
+        `CREATE INDEX IF NOT EXISTS idx_transacoes_resumo ON transacoes (data, transferencia_id, tipo, categoria_id, banco_id, valor);`
+      );
+      await db.execAsync(
+        `CREATE INDEX IF NOT EXISTS idx_transacoes_data_criado ON transacoes (data DESC, criado_em DESC);`
+      );
+      // Coberto pelo prefixo de idx_transacoes_data_criado — manter os
+      // dois só deixaria inserções/importações mais lentas.
+      await db.execAsync(`DROP INDEX IF EXISTS idx_transacoes_data;`);
+      // Estatísticas para o planejador escolher entre os índices novos.
+      await db.execAsync(`ANALYZE transacoes;`);
+    },
+  },
+  {
+    versao: 27,
+    descricao:
+      "Adiciona ultimo_backup_em em perfil_usuario: data/hora (ISO) da última exportação de backup feita pelo app, mostrada no Perfil (\"Último backup: há X dias\") para lembrar o usuário de exportar de vez em quando. NULL = nunca exportou.",
+    async executar(db) {
+      await db.execAsync(`ALTER TABLE perfil_usuario ADD COLUMN ultimo_backup_em TEXT;`);
+    },
+  },
 ];
 
 export async function rodarMigrations(db: SQLiteDatabase): Promise<void> {

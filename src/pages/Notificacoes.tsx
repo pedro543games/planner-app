@@ -3,7 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useThemeColors } from "@/theme/useThemeColors";
 import { View, Text, Pressable, FlatList } from "react-native";
 import { memo, useEffect, useState } from "react";
-import { useNavigation } from "@/context/NavigationContext";
+import { useNavegacaoAcoes } from "@/context/NavigationContext";
 import { useNotificacoes } from "@/context/NotificacoesContext";
 import { NotificacaoHistorico } from "@/database/notificacoesHistoricoQueries";
 import { CompromissosSkeleton } from "@/components/common/CompromissosSkeleton";
@@ -132,7 +132,7 @@ const NotificacaoItem = memo(function NotificacaoItem({
 
 export function Notificacoes() {
   const colors = useThemeColors();
-  const { goBack } = useNavigation();
+  const { goBack } = useNavegacaoAcoes();
   const { historico, carregando, marcarTodasLidas } = useNotificacoes();
 
   const titleSize = moderateScale(22);

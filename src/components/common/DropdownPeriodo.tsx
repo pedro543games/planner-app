@@ -50,7 +50,7 @@ function DropdownPeriodoBase({ periodoAtivo, rotuloPersonalizado, onSelecionarPr
           // reage ao menu aberto. Qualquer preset (inclusive "tudo",
           // "hoje" etc.) fica com a borda neutra.
           className={`px-3 py-1.5 rounded-lg border flex-row items-center gap-1 ${
-            aberto ? "border-active-icon" : "border-lines-divisions bg-input-background/50"
+            aberto ? "border-active-icon" : "border-lines-divisions bg-input-background-50"
           }`}
           accessibilityRole="button"
           accessibilityLabel={`Filtrar por período. ${rotuloExibido}`}
@@ -83,7 +83,7 @@ function DropdownPeriodoBase({ periodoAtivo, rotuloPersonalizado, onSelecionarPr
                   fechar();
                 }}
                 className={`flex-row items-center gap-3 px-4 py-3 active:opacity-70 ${
-                  index < OPCOES.length - 1 ? "border-b border-lines-divisions/60" : ""
+                  index < OPCOES.length - 1 ? "border-b border-lines-divisions-60" : ""
                 }`}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selecionado }}

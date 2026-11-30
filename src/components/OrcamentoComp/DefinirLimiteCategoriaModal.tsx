@@ -1,13 +1,15 @@
-import { useThemeColors } from "@/theme/useThemeColors";
-import { moderateScale } from "@/utils/scale";
-import { Ionicons } from "@expo/vector-icons";
-import { View, Text, Pressable, TextInput } from "react-native";
 import { memo, useCallback, useEffect, useState } from "react";
 import { CategoriaId, obterCategoriaPorId } from "@/database/categorias";
 import { LimiteCategoria } from "@/database/limitesCategoriaQueries";
 import { dataIsoParaBR } from "@/utils/dateUtils";
 import { SeletorCategoria } from "@/components/common/SeletorCategoria";
-import { ModalCentralizado } from "@/components/common/ModalCentralizado";
+import {
+  FolhaFormulario,
+  AvisoFolha,
+  GrupoLinhas,
+  LinhaCampo,
+  ValorDestaque,
+} from "@/components/common/FolhaFormulario";
 import { useDialogo } from "@/context/DialogoContext";
 
 type Props = {
@@ -37,15 +39,11 @@ function DefinirLimiteCategoriaModalBase({
   onSalvar,
   onExcluir,
 }: Props) {
-  const colors = useThemeColors();
   const { confirmar, avisar } = useDialogo();
-  const titleSize = moderateScale(17);
-  const labelSize = moderateScale(11);
-  const inputTextSize = moderateScale(14);
-  const buttonTextSize = moderateScale(14);
 
   const [categoriaId, setCategoriaId] = useState<CategoriaId | null>(null);
-  const [valorTexto, setValorTexto] = useState("");
+  // Em reais (o ValorDestaque cuida da digitação em centavos).
+  const [valorNumerico, setValorNumerico] = useState(0);
   const [salvando, setSalvando] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
 
@@ -56,21 +54,12 @@ function DefinirLimiteCategoriaModalBase({
 
     if (limiteEditando) {
       setCategoriaId(limiteEditando.categoriaId);
-      setValorTexto(String(Math.round(limiteEditando.valorLimite * 100)));
+      setValorNumerico(Math.round(limiteEditando.valorLimite * 100) / 100);
     } else {
       setCategoriaId(null);
-      setValorTexto("");
+      setValorNumerico(0);
     }
   }, [visivel, limiteEditando]);
-
-  const handleValorChange = useCallback((texto: string) => {
-    setValorTexto(texto.replace(/[^0-9]/g, ""));
-  }, []);
-
-  const valorNumerico = valorTexto ? parseInt(valorTexto, 10) / 100 : 0;
-  const valorExibicao = valorTexto
-    ? valorNumerico.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
-    : "R$ 0,00";
 
   const formularioValido = categoriaId !== null && valorNumerico > 0;
   const ocupado = salvando || excluindo;
@@ -83,15 +72,27 @@ function DefinirLimiteCategoriaModalBase({
       await onSalvar(categoriaId, valorNumerico);
       onFechar();
     } catch {
-      await avisar({ titulo: "Não foi possível salvar", mensagem: "Ocorreu um erro ao salvar o limite. Tente novamente." });
+      await avisar({
+        titulo: "Não foi possível salvar",
+        mensagem: "Ocorreu um erro ao salvar o limite. Tente novamente.",
+      });
     } finally {
       setSalvando(false);
     }
-  }, [formularioValido, categoriaId, salvando, valorNumerico, onSalvar, onFechar, avisar]);
+  }, [
+    formularioValido,
+    categoriaId,
+    salvando,
+    valorNumerico,
+    onSalvar,
+    onFechar,
+    avisar,
+  ]);
 
   const handleExcluir = useCallback(async () => {
     if (!limiteEditando) return;
-    const nome = obterCategoriaPorId(limiteEditando.categoriaId)?.nome ?? "esta categoria";
+    const nome =
+      obterCategoriaPorId(limiteEditando.categoriaId)?.nome ?? "esta categoria";
 
     const ok = await confirmar({
       titulo: "Excluir limite",
@@ -106,95 +107,70 @@ function DefinirLimiteCategoriaModalBase({
       await onExcluir(limiteEditando.categoriaId);
       onFechar();
     } catch {
-      await avisar({ titulo: "Não foi possível excluir", mensagem: "Ocorreu um erro ao excluir o limite. Tente novamente." });
+      await avisar({
+        titulo: "Não foi possível excluir",
+        mensagem: "Ocorreu um erro ao excluir o limite. Tente novamente.",
+      });
     } finally {
       setExcluindo(false);
     }
   }, [limiteEditando, mesAno, onExcluir, onFechar, confirmar, avisar]);
 
-  const categoriaFixa = editando ? obterCategoriaPorId(limiteEditando.categoriaId) : null;
+  const categoriaFixa = editando
+    ? obterCategoriaPorId(limiteEditando.categoriaId)
+    : null;
 
   return (
-    <ModalCentralizado visivel={visivel} onFechar={onFechar} bloquearFechamentoExterno={ocupado}>
-      <View className="flex-row justify-between items-center mb-1">
-        <Text style={{ fontSize: titleSize }} className="text-main-text font-Inter-SemiBold">
-          {editando ? "Editar limite" : "Novo limite"}
-        </Text>
-        <Pressable onPress={onFechar} hitSlop={10} disabled={ocupado} accessibilityRole="button" accessibilityLabel="Fechar">
-          <Ionicons name="close" color={colors["second-text"]} size={22} />
-        </Pressable>
-      </View>
-      <Text style={{ fontSize: labelSize }} className="text-desactived-text mb-4">
-        Teto de gasto para {rotuloMes(mesAno)}. Só acompanhamento — não bloqueia lançamentos.
-      </Text>
-
+    <FolhaFormulario
+      visivel={visivel}
+      onFechar={onFechar}
+      titulo={editando ? "Editar limite" : "Novo limite"}
+      ocupado={ocupado}
+      onExcluir={editando ? handleExcluir : undefined}
+      rotuloExcluir="Excluir limite"
+      textoSalvar={
+        excluindo ? "Excluindo..." : salvando ? "Salvando..." : "Salvar limite"
+      }
+      onSalvar={handleSalvar}
+      salvarDesabilitado={!formularioValido}
+    >
       {/* CATEGORIA — fixa quando editando (não dá pra trocar a categoria de um limite existente) */}
-      {editando && categoriaFixa ? (
-        <>
-          <Text style={{ fontSize: labelSize }} className="text-second-text mb-1.5">
-            Categoria
-          </Text>
-          <View className="bg-input-background border border-input-border rounded-xl px-3 py-3 mb-4 flex-row items-center gap-2">
-            <Ionicons name={categoriaFixa.icone} color={categoriaFixa.cor} size={16} />
-            <Text style={{ fontSize: inputTextSize }} className="text-main-text">
-              {categoriaFixa.nome}
-            </Text>
-          </View>
-        </>
-      ) : (
-        <View className="mb-4">
+      <GrupoLinhas>
+        {editando && categoriaFixa ? (
+          <LinhaCampo
+            icone={categoriaFixa.icone}
+            cor={categoriaFixa.cor}
+            rotulo="Categoria"
+            valor={categoriaFixa.nome}
+            ultima
+          />
+        ) : (
           <SeletorCategoria
+            variante="linha"
             categoriaSelecionada={categoriaId}
             onSelecionar={setCategoriaId}
             permitirSemCategoria={false}
             categoriasOcultas={categoriasComLimite}
+            desabilitado={ocupado}
+            ultima
           />
-        </View>
-      )}
+        )}
+      </GrupoLinhas>
 
-      {/* VALOR */}
-      <Text style={{ fontSize: labelSize }} className="text-second-text mb-1.5">
-        Limite mensal
-      </Text>
-      <TextInput
-        value={valorExibicao}
-        onChangeText={handleValorChange}
-        keyboardType="numeric"
-        style={{ fontSize: inputTextSize, color: colors["main-text"] }}
-        className="bg-input-background border border-input-border rounded-xl px-3 py-3 mb-5"
-        editable={!ocupado}
-        accessibilityLabel="Valor do limite"
+      <ValorDestaque
+        rotulo={`Limite para ${rotuloMes(mesAno)}`}
+        valor={valorNumerico}
+        onChange={setValorNumerico}
+        desabilitado={ocupado}
       />
 
-      <Pressable
-        onPress={handleSalvar}
-        disabled={!formularioValido || ocupado}
-        className={`w-full py-3.5 rounded-xl items-center justify-center mb-2.5 ${
-          formularioValido && !ocupado ? "bg-active-icon active:opacity-80" : "bg-active-icon/30"
-        }`}
-        accessibilityRole="button"
-        accessibilityLabel="Salvar limite"
-      >
-        <Text style={{ fontSize: buttonTextSize }} className="text-white font-Inter-SemiBold">
-          {salvando ? "Salvando..." : "Salvar"}
-        </Text>
-      </Pressable>
-
-      {editando && (
-        <Pressable
-          onPress={handleExcluir}
-          disabled={ocupado}
-          className="w-full py-3 rounded-xl items-center justify-center active:opacity-70"
-          accessibilityRole="button"
-          accessibilityLabel="Excluir limite"
-        >
-          <Text style={{ fontSize: buttonTextSize }} className="text-error-color font-Inter-Medium">
-            {excluindo ? "Excluindo..." : "Excluir limite"}
-          </Text>
-        </Pressable>
-      )}
-    </ModalCentralizado>
+      <AvisoFolha icone="speedometer-outline">
+        Teto de gasto do mês. Só acompanhamento — não bloqueia lançamentos.
+      </AvisoFolha>
+    </FolhaFormulario>
   );
 }
 
-export const DefinirLimiteCategoriaModal = memo(DefinirLimiteCategoriaModalBase);
+export const DefinirLimiteCategoriaModal = memo(
+  DefinirLimiteCategoriaModalBase,
+);

@@ -2,7 +2,7 @@ import { ScrollView, Text, View, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useThemeColors } from "@/theme/useThemeColors";
 import { moderateScale } from "@/utils/scale";
-import { useNavigation } from "@/context/NavigationContext";
+import { useNavegacaoAcoes } from "@/context/NavigationContext";
 import { ListaRecorrencias } from "@/components/RecorrenciasComp/ListaRecorrencias";
 import { SugestoesRecorrencia } from "@/components/RecorrenciasComp/SugestoesRecorrencia";
 
@@ -14,7 +14,7 @@ import { SugestoesRecorrencia } from "@/components/RecorrenciasComp/SugestoesRec
  */
 export function Recorrencias() {
   const colors = useThemeColors();
-  const { goBack } = useNavigation();
+  const { goBack } = useNavegacaoAcoes();
 
   const titleSize = moderateScale(22);
   const subtitleSize = moderateScale(12);

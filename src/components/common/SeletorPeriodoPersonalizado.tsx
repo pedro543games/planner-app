@@ -67,7 +67,7 @@ function SeletorPeriodoPersonalizadoBase({ visivel, inicioIso, fimIso, onConfirm
           <Pressable
             onPress={handleConfirmar}
             disabled={!valido}
-            className={`w-full py-3.5 rounded-xl items-center justify-center mt-4 ${valido ? "bg-active-icon active:opacity-80" : "bg-active-icon/30"}`}
+            className={`w-full py-3.5 rounded-xl items-center justify-center mt-4 ${valido ? "bg-active-icon active:opacity-80" : "bg-active-icon-30"}`}
             accessibilityRole="button"
             accessibilityLabel="Aplicar período"
             accessibilityState={{ disabled: !valido }}

@@ -82,7 +82,7 @@ function SeletorJanelaEvolucaoBase({
                   fechar();
                 }}
                 className={`flex-row items-center justify-between gap-3 px-4 py-3 active:opacity-70 ${
-                  index < opcoes.length - 1 ? "border-b border-lines-divisions/60" : ""
+                  index < opcoes.length - 1 ? "border-b border-lines-divisions-60" : ""
                 }`}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selecionado }}

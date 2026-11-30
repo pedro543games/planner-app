@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useThemeColors } from "@/theme/useThemeColors";
 import { ScrollView, View, Text, Pressable } from "react-native";
 import { memo, useMemo } from "react";
-import { useNavigation } from "@/context/NavigationContext";
+import { useNavegacaoAcoes } from "@/context/NavigationContext";
 import { useMetas } from "@/context/MetasContext";
 import { Meta, metaEstaConcluida } from "@/database/metasQueries";
 import { MetasSkeleton } from "@/components/common/MetasSkeleton";
@@ -52,7 +52,7 @@ const MetaConcluidaItem = memo(function MetaConcluidaItem({ meta }: { meta: Meta
 
 export function MetasConcluidas() {
   const colors = useThemeColors();
-  const { goBack } = useNavigation();
+  const { goBack } = useNavegacaoAcoes();
   const { metas, carregando } = useMetas();
 
   const titleSize = moderateScale(22);

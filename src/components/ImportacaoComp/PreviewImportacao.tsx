@@ -3,20 +3,39 @@ import { SeletorConta } from "@/components/ContasComp/SeletorConta";
 import { moderateScale } from "@/utils/scale";
 import { FormatToCurrency } from "@/utils/formatNumber";
 import { Ionicons } from "@expo/vector-icons";
-import { View, Text, Pressable, ScrollView, Modal } from "react-native";
+import { View, Text, Pressable } from "react-native";
 import { memo, useMemo, useState } from "react";
-import { TransacaoComCategoria, VinculoMetaPendente } from "@/hooks/useImportacaoCsv";
+import {
+  TransacaoComCategoria,
+  VinculoMetaPendente,
+} from "@/hooks/useImportacaoCsv";
 import { obterCategoriaPorId, CategoriaId } from "@/database/categorias";
-import { SeletorCategoria } from "@/components/common/SeletorCategoria";
+import { useCategorias } from "@/context/CategoriasContext";
 import { useMetas } from "@/context/MetasContext";
-import { calcularPercentualMeta, metaEstaConcluida } from "@/database/metasQueries";
+import {
+  calcularPercentualMeta,
+  metaEstaConcluida,
+} from "@/database/metasQueries";
 import { obterIconeMeta } from "@/database/iconesMeta";
-import { ModalCentralizado } from "@/components/common/ModalCentralizado";
+import {
+  FolhaSelecao,
+  IconeSelecao,
+  ItemSelecao,
+} from "@/components/common/FolhaSelecao";
+import { GrupoLinhas } from "@/components/common/FolhaFormulario";
 
-// Cada linha carrega seu índice ORIGINAL na lista completa — é a chave
-// usada por transacoesExcluidas e vinculosPendentes no hook. A divisão
-// visual em dois quadros nunca reindexa nada.
-type LinhaPreview = { item: TransacaoComCategoria; indiceOriginal: number };
+type Filtro = "todas" | "repetidas" | "semCategoria" | "metas";
+
+// Quantas linhas aparecem de cada vez (a lista é UMA só, dentro da
+// rolagem da página — sem rolagem aninhada; extratos grandes vão
+// abrindo em blocos com "Mostrar mais").
+const LINHAS_POR_BLOCO = 60;
+
+/** "dd/mm" a partir de "aaaa-mm-dd". */
+function diaMes(iso: string): string {
+  const [, m, d] = iso.split("-");
+  return `${d}/${m}`;
+}
 
 const ItemPreview = memo(function ItemPreview({
   item,
@@ -40,211 +59,257 @@ const ItemPreview = memo(function ItemPreview({
   isLast: boolean;
 }) {
   const colors = useThemeColors();
-  const nomeSize = moderateScale(12);
-  const valorSize = moderateScale(12);
-  const avisoSize = moderateScale(10);
-  const categoriaSize = moderateScale(10);
-
-  const [ano, mes, dia] = item.data.split("-");
   const categoria = obterCategoriaPorId(item.categoriaId);
+  const corChip = categoria?.cor ?? colors["second-text"];
 
   return (
-    <View className={`py-2.5 ${isLast ? "" : "border-b border-lines-divisions/50"}`}>
+    <View
+      style={
+        isLast
+          ? undefined
+          : { borderBottomWidth: 1, borderColor: colors["lines-divisions"] }
+      }
+      className="py-2.5"
+    >
       <Pressable
         onPress={() => onToggle(indiceOriginal)}
+        className="flex-row items-center gap-2.5 active:opacity-70"
         accessibilityRole="checkbox"
         accessibilityState={{ checked: incluida }}
-        accessibilityLabel={`${item.descricao}, ${FormatToCurrency(item.valor)}${item.possivelDuplicata ? ", possível duplicata" : ""}`}
-      >
-        <View className="flex-row items-center gap-2.5">
-          <View
-            className={`w-5 h-5 rounded-md border items-center justify-center flex-shrink-0 ${
-              incluida ? "bg-active-icon border-active-icon" : "border-input-border bg-transparent"
-            }`}
-          >
-            {incluida && <Ionicons name="checkmark" color="#fff" size={13} />}
-          </View>
-
-          <View className="flex-1">
-            <Text
-              style={{ fontSize: nomeSize }}
-              className={incluida ? "text-main-text" : "text-desactived-text"}
-              numberOfLines={1}
-            >
-              {item.descricao}
-            </Text>
-            <Text style={{ fontSize: nomeSize - 1 }} className="text-desactived-text">
-              {dia}/{mes}/{ano}
-            </Text>
-          </View>
-
-          <Text
-            style={{ fontSize: valorSize }}
-            className={
-              !incluida
-                ? "text-desactived-text font-Inter-Medium"
-                : item.tipo === "entrada"
-                  ? "text-sucess-color font-Inter-Medium"
-                  : "text-main-text font-Inter-Medium"
-            }
-          >
-            {item.tipo === "entrada" ? "+ " : "- "}
-            {FormatToCurrency(item.valor)}
-          </Text>
-        </View>
-      </Pressable>
-
-      {/* Chip de categoria — toque abre o dropdown para corrigir antes de importar */}
-      <Pressable
-        onPress={() => onAbrirSeletorCategoria(indiceOriginal)}
-        className="flex-row items-center gap-1.5 mt-1.5 ml-7 self-start"
-        accessibilityRole="button"
-        accessibilityLabel={`Categoria: ${categoria?.nome ?? "sem categoria"}. Toque para alterar.`}
+        accessibilityLabel={`${item.descricao}, ${FormatToCurrency(item.valor)}${item.possivelDuplicata ? ", possível repetida" : ""}`}
       >
         <View
-          style={{ backgroundColor: categoria ? `${categoria.cor}22` : `${colors["warn-color"]}22` }}
-          className="flex-row items-center gap-1 px-2 py-1 rounded-full"
+          style={
+            incluida
+              ? {
+                  backgroundColor: colors["active-icon"],
+                  borderColor: colors["active-icon"],
+                }
+              : { borderColor: colors["input-border"] }
+          }
+          className="w-5 h-5 rounded-md border items-center justify-center"
+        >
+          {incluida && <Ionicons name="checkmark" color="#fff" size={13} />}
+        </View>
+        <View className="flex-1">
+          <Text
+            style={{ fontSize: moderateScale(12.5) }}
+            className={
+              incluida
+                ? "text-main-text font-Inter-Medium"
+                : "text-desactived-text font-Inter-Medium"
+            }
+            numberOfLines={1}
+          >
+            {item.descricao}
+          </Text>
+          <Text
+            style={{ fontSize: moderateScale(10.5) }}
+            className="text-desactived-text"
+          >
+            {diaMes(item.data)}
+          </Text>
+        </View>
+        <Text
+          style={{
+            fontSize: moderateScale(12.5),
+            ...(incluida && item.tipo === "entrada"
+              ? { color: colors["sucess-color"] }
+              : null),
+          }}
+          className={
+            !incluida
+              ? "text-desactived-text font-Inter-Medium"
+              : item.tipo === "entrada"
+                ? "font-Inter-Medium"
+                : "text-main-text font-Inter-Medium"
+          }
+        >
+          {item.tipo === "entrada" ? "+" : "−"}
+          {FormatToCurrency(item.valor)}
+        </Text>
+      </Pressable>
+
+      {/* Chips: categoria (toque troca), meta e aviso de repetida */}
+      <View className="flex-row flex-wrap items-center gap-1.5 mt-1.5 ml-7">
+        <Pressable
+          onPress={() => onAbrirSeletorCategoria(indiceOriginal)}
+          style={{ backgroundColor: `${corChip}22` }}
+          className="flex-row items-center gap-1 px-2 py-1 rounded-full active:opacity-70"
+          accessibilityRole="button"
+          accessibilityLabel={`Categoria: ${categoria?.nome ?? "escolher"}. Toque para alterar.`}
         >
           <Ionicons
-            name={categoria?.icone ?? "help-circle-outline"}
-            color={categoria?.cor ?? colors["warn-color"]}
+            name={categoria?.icone ?? "pricetag-outline"}
+            color={corChip}
             size={11}
           />
           <Text
-            style={{ fontSize: categoriaSize, color: categoria?.cor ?? colors["warn-color"] }}
+            style={{ fontSize: moderateScale(10), color: corChip }}
             className="font-Inter-Medium"
           >
-            {categoria?.nome ?? "Sem categoria"}
+            {categoria?.nome ?? "Escolher categoria"}
           </Text>
-        </View>
-        <Ionicons name="pencil" color={colors["desactived-text"]} size={10} />
-      </Pressable>
+        </Pressable>
 
-      {/* Vínculo com meta — escolhido AQUI, no preview. Se já há vínculo
-          pendente, mostra o chip da meta com ✕ para remover; se não,
-          mostra o botão para escolher uma meta. O vínculo real só é
-          criado ao confirmar a importação. */}
-      {vinculo ? (
-        <View className="flex-row items-center gap-1.5 mt-1.5 ml-7 self-start">
+        {vinculo ? (
           <View
             style={{ backgroundColor: `${vinculo.metaCor}22` }}
-            className="flex-row items-center gap-1 px-2 py-1 rounded-full"
+            className="flex-row items-center gap-1 pl-2 pr-1 py-1 rounded-full"
           >
-            <Text style={{ fontSize: categoriaSize }}>🎯</Text>
+            <Ionicons name="flag" color={vinculo.metaCor} size={10} />
             <Text
-              style={{ fontSize: categoriaSize, color: vinculo.metaCor }}
+              style={{ fontSize: moderateScale(10), color: vinculo.metaCor }}
               className="font-Inter-Medium"
               numberOfLines={1}
             >
               {vinculo.metaNome}
             </Text>
+            <Pressable
+              onPress={() => onRemoverVinculo(indiceOriginal)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Remover vínculo com a meta ${vinculo.metaNome}`}
+            >
+              <Ionicons
+                name="close-circle"
+                color={colors["desactived-text"]}
+                size={13}
+              />
+            </Pressable>
           </View>
+        ) : (
           <Pressable
-            onPress={() => onRemoverVinculo(indiceOriginal)}
-            hitSlop={8}
+            onPress={() => onAbrirSeletorMeta(indiceOriginal)}
+            style={{
+              borderColor: item.possivelMovimentacaoMeta
+                ? colors["active-icon"]
+                : colors["lines-divisions"],
+            }}
+            className="flex-row items-center gap-1 px-2 py-0.5 rounded-full border active:opacity-70"
             accessibilityRole="button"
-            accessibilityLabel={`Remover vínculo com a meta ${vinculo.metaNome}`}
+            accessibilityLabel="Vincular esta transação a uma meta"
           >
-            <Ionicons name="close-circle" color={colors["desactived-text"]} size={14} />
+            <Ionicons
+              name="flag-outline"
+              color={
+                item.possivelMovimentacaoMeta
+                  ? colors["active-icon"]
+                  : colors["desactived-text"]
+              }
+              size={10}
+            />
+            <Text
+              style={{ fontSize: moderateScale(10) }}
+              className={
+                item.possivelMovimentacaoMeta
+                  ? "text-active-icon font-Inter-Medium"
+                  : "text-desactived-text"
+              }
+            >
+              {item.possivelMovimentacaoMeta ? "Parece meta" : "Meta"}
+            </Text>
           </Pressable>
-        </View>
-      ) : (
-        <Pressable
-          onPress={() => onAbrirSeletorMeta(indiceOriginal)}
-          className="flex-row items-center gap-1 mt-1.5 ml-7 self-start px-2 py-1 rounded-full border border-active-icon/40"
-          accessibilityRole="button"
-          accessibilityLabel="Vincular esta transação a uma meta"
-        >
-          <Ionicons name="flag-outline" color={colors["active-icon"]} size={11} />
-          <Text style={{ fontSize: categoriaSize }} className="text-active-icon font-Inter-Medium">
-            Vincular a meta
-          </Text>
-        </Pressable>
-      )}
+        )}
 
-      {item.possivelDuplicata && (
-        <View className="flex-row items-start gap-1.5 mt-1.5 ml-7">
-          <Ionicons name="alert-circle-outline" color={colors["warn-color"]} size={12} style={{ marginTop: 1 }} />
-          <Text style={{ fontSize: avisoSize }} className="text-warn-color flex-1">
-            {item.motivoDuplicata}
-          </Text>
-        </View>
-      )}
+        {item.possivelDuplicata && (
+          <View
+            style={{ backgroundColor: `${colors["warn-color"]}22` }}
+            className="px-2 py-1 rounded-full"
+          >
+            <Text
+              style={{
+                fontSize: moderateScale(10),
+                color: colors["warn-color"],
+              }}
+              className="font-Inter-Medium"
+            >
+              Já importada?
+            </Text>
+          </View>
+        )}
+      </View>
+      {item.possivelDuplicata && item.motivoDuplicata ? (
+        <Text
+          style={{ fontSize: moderateScale(10) }}
+          className="text-desactived-text mt-1 ml-7"
+        >
+          {item.motivoDuplicata}
+        </Text>
+      ) : null}
     </View>
   );
 });
 
-// Sub-card com título + contador para cada um dos dois grupos da lista.
-function GrupoLinhas({
-  titulo,
-  icone,
-  corIcone,
-  descricao,
-  linhas,
-  alturaMaxima,
-  transacoesExcluidas,
-  vinculosPendentes,
-  onToggle,
-  onAbrirSeletorCategoria,
-  onAbrirSeletorMeta,
-  onRemoverVinculo,
+/** Chip de filtro com contador. */
+function ChipFiltro({
+  rotulo,
+  total,
+  ativo,
+  onPress,
 }: {
-  titulo: string;
-  icone: keyof typeof Ionicons.glyphMap;
-  corIcone: string;
-  descricao?: string;
-  linhas: LinhaPreview[];
-  alturaMaxima: number;
-  transacoesExcluidas: Set<number>;
-  vinculosPendentes: Map<number, VinculoMetaPendente>;
-  onToggle: (index: number) => void;
-  onAbrirSeletorCategoria: (index: number) => void;
-  onAbrirSeletorMeta: (index: number) => void;
-  onRemoverVinculo: (index: number) => void;
+  rotulo: string;
+  total: number;
+  ativo: boolean;
+  onPress: () => void;
 }) {
-  const sectionTitleSize = moderateScale(12);
-  const contadorSize = moderateScale(11);
-
-  if (linhas.length === 0) return null;
-
+  const colors = useThemeColors();
   return (
-    <View className="mb-3">
-      <View className="flex-row items-center gap-2 mb-2">
-        <Ionicons name={icone} color={corIcone} size={14} />
-        <Text style={{ fontSize: sectionTitleSize }} className="text-second-text font-Inter-Medium flex-1">
-          {titulo}
-        </Text>
-        <View className="px-2 py-0.5 rounded-full bg-input-background border border-lines-divisions">
-          <Text style={{ fontSize: contadorSize }} className="text-second-text font-Inter-Medium">
-            {linhas.length}
-          </Text>
-        </View>
-      </View>
+    <Pressable
+      onPress={onPress}
+      hitSlop={4}
+      style={
+        ativo
+          ? {
+              borderColor: colors["active-icon"],
+              backgroundColor: `${colors["active-icon"]}26`,
+            }
+          : { borderColor: colors["lines-divisions"] }
+      }
+      className="border rounded-full px-2.5 py-1 active:opacity-70"
+      accessibilityRole="radio"
+      accessibilityState={{ selected: ativo }}
+      accessibilityLabel={`${rotulo}, ${total}`}
+    >
+      <Text
+        style={{ fontSize: moderateScale(11.5) }}
+        className={
+          ativo ? "text-active-icon font-Inter-Medium" : "text-second-text"
+        }
+      >
+        {rotulo} · {total}
+      </Text>
+    </Pressable>
+  );
+}
 
-      {descricao && (
-        <Text style={{ fontSize: contadorSize }} className="text-desactived-text mb-2">
-          {descricao}
-        </Text>
-      )}
-
-      <View className="bg-input-background border border-lines-divisions rounded-xl px-3">
-        <ScrollView style={{ maxHeight: alturaMaxima }} nestedScrollEnabled showsVerticalScrollIndicator>
-          {linhas.map(({ item, indiceOriginal }, i) => (
-            <ItemPreview
-              key={indiceOriginal}
-              item={item}
-              indiceOriginal={indiceOriginal}
-              incluida={!transacoesExcluidas.has(indiceOriginal)}
-              vinculo={vinculosPendentes.get(indiceOriginal)}
-              onToggle={onToggle}
-              onAbrirSeletorCategoria={onAbrirSeletorCategoria}
-              onAbrirSeletorMeta={onAbrirSeletorMeta}
-              onRemoverVinculo={onRemoverVinculo}
-              isLast={i === linhas.length - 1}
-            />
-          ))}
-        </ScrollView>
-      </View>
+/** Um dos três números do resumo (novas / repetidas / sem categoria). */
+function Numero({
+  valor,
+  rotulo,
+  cor,
+}: {
+  valor: number;
+  rotulo: string;
+  cor: string;
+}) {
+  return (
+    <View
+      style={{ backgroundColor: `${cor}1A` }}
+      className="flex-1 rounded-xl py-2.5 items-center"
+    >
+      <Text
+        style={{ fontSize: moderateScale(19), color: cor }}
+        className="font-Inter-SemiBold"
+      >
+        {valor}
+      </Text>
+      <Text
+        style={{ fontSize: moderateScale(10.5) }}
+        className="text-second-text"
+      >
+        {rotulo}
+      </Text>
     </View>
   );
 }
@@ -253,7 +318,11 @@ type Props = {
   transacoes: TransacaoComCategoria[];
   transacoesExcluidas: Set<number>;
   vinculosPendentes: Map<number, VinculoMetaPendente>;
-  linhasComErro: { numeroLinha: number; conteudoOriginal: string; motivo: string }[];
+  linhasComErro: {
+    numeroLinha: number;
+    conteudoOriginal: string;
+    motivo: string;
+  }[];
   nomeBanco: string;
   nomeArquivo: string;
   contaDestinoId: string;
@@ -262,11 +331,14 @@ type Props = {
   onDefinirCategoria: (index: number, categoriaId: CategoriaId) => void;
   onDefinirVinculoMeta: (index: number, vinculo: VinculoMetaPendente) => void;
   onRemoverVinculoMeta: (index: number) => void;
-  onConfirmar: () => void;
-  onCancelar: () => void;
-  salvando: boolean;
 };
 
+/**
+ * Etapa "Revisar" da importação: cartão do arquivo (banco, período e
+ * conta de destino), três números, filtros (Todas / Repetidas / Sem
+ * categoria / Parecem meta) e UMA lista. O botão Importar fica fixo no
+ * rodapé da tela (BarraImportacao, renderizada pela página).
+ */
 function PreviewImportacaoBase({
   transacoes,
   transacoesExcluidas,
@@ -280,311 +352,463 @@ function PreviewImportacaoBase({
   onDefinirCategoria,
   onDefinirVinculoMeta,
   onRemoverVinculoMeta,
-  onConfirmar,
-  onCancelar,
-  salvando,
 }: Props) {
   const colors = useThemeColors();
-  const titleSize = moderateScale(15);
-  const subtitleSize = moderateScale(11);
-  const countLabelSize = moderateScale(11);
-  const countValueSize = moderateScale(20);
-  const buttonTextSize = moderateScale(14);
-  const metaNomeSize = moderateScale(14);
-  const metaProgressoSize = moderateScale(11);
-
-  const [indiceEditandoCategoria, setIndiceEditandoCategoria] = useState<number | null>(null);
-  const [indiceEditandoMeta, setIndiceEditandoMeta] = useState<number | null>(null);
-
+  const { categorias } = useCategorias();
   const { metas, carregando: carregandoMetas } = useMetas();
-  const metasDisponiveis = useMemo(() => metas.filter((m) => !metaEstaConcluida(m)), [metas]);
+  const metasDisponiveis = useMemo(
+    () => metas.filter((m) => !metaEstaConcluida(m)),
+    [metas],
+  );
 
-  // Divisão dos dois quadros: quadro 2 = só as linhas que a detecção
-  // (pareceMovimentacaoParaMeta) marcou. Vincular manualmente uma linha
-  // do quadro 1 NÃO a move de quadro — evita a lista pular debaixo do
-  // dedo enquanto o usuário revisa.
-  const { linhasNormais, linhasMeta } = useMemo(() => {
-    const normais: LinhaPreview[] = [];
-    const meta: LinhaPreview[] = [];
-    transacoes.forEach((item, indiceOriginal) => {
-      (item.possivelMovimentacaoMeta ? meta : normais).push({ item, indiceOriginal });
-    });
-    return { linhasNormais: normais, linhasMeta: meta };
-  }, [transacoes]);
+  const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [limite, setLimite] = useState(LINHAS_POR_BLOCO);
+  const [indiceEditandoCategoria, setIndiceEditandoCategoria] = useState<
+    number | null
+  >(null);
+  const [indiceEditandoMeta, setIndiceEditandoMeta] = useState<number | null>(
+    null,
+  );
 
-  const totalDuplicatas = transacoes.filter((t) => t.possivelDuplicata).length;
+  // Cada linha carrega seu índice ORIGINAL — é a chave usada por
+  // transacoesExcluidas e vinculosPendentes no hook. Filtrar nunca reindexa.
+  const linhas = useMemo(
+    () => transacoes.map((item, indiceOriginal) => ({ item, indiceOriginal })),
+    [transacoes],
+  );
+
+  const totais = useMemo(
+    () => ({
+      repetidas: transacoes.filter((t) => t.possivelDuplicata).length,
+      semCategoria: transacoes.filter((t) => !t.categoriaId).length,
+      metas: transacoes.filter((t) => t.possivelMovimentacaoMeta).length,
+    }),
+    [transacoes],
+  );
   const totalSelecionadas = transacoes.length - transacoesExcluidas.size;
-  const totalErro = linhasComErro.length;
-  const totalSemCategoria = transacoes.filter((t) => !t.categoriaId).length;
   const totalVinculos = vinculosPendentes.size;
 
-  const handleSelecionarCategoria = (categoriaId: CategoriaId | null) => {
-    if (indiceEditandoCategoria === null || !categoriaId) return;
-    onDefinirCategoria(indiceEditandoCategoria, categoriaId);
-    setIndiceEditandoCategoria(null);
+  // Período coberto pelo arquivo (datas ISO ordenam como texto).
+  const periodo = useMemo(() => {
+    if (transacoes.length === 0) return "";
+    let min = transacoes[0].data;
+    let max = transacoes[0].data;
+    for (const t of transacoes) {
+      if (t.data < min) min = t.data;
+      if (t.data > max) max = t.data;
+    }
+    return min === max ? diaMes(min) : `${diaMes(min)} a ${diaMes(max)}`;
+  }, [transacoes]);
+
+  const filtradas = useMemo(() => {
+    if (filtro === "repetidas")
+      return linhas.filter((l) => l.item.possivelDuplicata);
+    if (filtro === "semCategoria")
+      return linhas.filter((l) => !l.item.categoriaId);
+    if (filtro === "metas")
+      return linhas.filter((l) => l.item.possivelMovimentacaoMeta);
+    return linhas;
+  }, [linhas, filtro]);
+  const visiveis = filtradas.slice(0, limite);
+
+  const trocarFiltro = (f: Filtro) => {
+    setFiltro(f);
+    setLimite(LINHAS_POR_BLOCO);
   };
 
+  // Repetidas: desmarca de uma vez as que ainda estão marcadas.
+  const repetidasMarcadas = linhas.filter(
+    (l) =>
+      l.item.possivelDuplicata && !transacoesExcluidas.has(l.indiceOriginal),
+  );
+
+  const categoriaAtualEdicao =
+    indiceEditandoCategoria !== null
+      ? (transacoes[indiceEditandoCategoria]?.categoriaId ?? null)
+      : null;
+
   return (
-    <View className="bg-card-background border border-lines-divisions rounded-xl p-4">
-      {/* ---- TOPO FIXO: identificação + contadores + ações ----
-          Fica ANTES da lista de propósito: com centenas de linhas, o
-          botão "Importar" precisa estar sempre à vista, sem scroll. */}
-      <View className="flex-row items-center gap-2 mb-1">
-        <Ionicons name="checkmark-circle-outline" color={colors["sucess-color"]} size={18} />
-        <Text style={{ fontSize: titleSize }} className="text-main-text font-Inter-Medium flex-1" numberOfLines={1}>
-          {nomeBanco} identificado
-        </Text>
-      </View>
-      <Text style={{ fontSize: subtitleSize }} className="text-desactived-text mb-3" numberOfLines={1}>
-        {nomeArquivo}
-      </Text>
-
-      {/* Conta de destino — trocável. */}
-      <View className="mb-4">
-        <SeletorConta
-          label="Importar para a conta"
-          contaId={contaDestinoId}
-          onSelecionar={(c) => onTrocarContaDestino(c.id)}
-          desabilitado={salvando}
-        />
-      </View>
-
-      <View className="flex-row gap-2.5 mb-3">
-        <View className="flex-1 bg-sucess-color/10 border border-sucess-color/30 rounded-xl p-3 items-center">
-          <Text style={{ fontSize: countValueSize }} className="text-sucess-color font-Inter-SemiBold">
-            {totalSelecionadas}
-          </Text>
-          <Text style={{ fontSize: countLabelSize }} className="text-second-text text-center">
-            selecionadas
-          </Text>
-        </View>
-
-        {totalDuplicatas > 0 && (
-          <View className="flex-1 bg-warn-color/10 border border-warn-color/30 rounded-xl p-3 items-center">
-            <Text style={{ fontSize: countValueSize }} className="text-warn-color font-Inter-SemiBold">
-              {totalDuplicatas}
+    <View className="gap-3">
+      {/* CARTÃO DO ARQUIVO */}
+      <View className="bg-card-background border border-lines-divisions rounded-xl p-3.5">
+        <View className="flex-row items-center gap-2.5">
+          <View
+            style={{ backgroundColor: `${colors["sucess-color"]}22` }}
+            className="w-9 h-9 rounded-xl items-center justify-center"
+          >
+            <Ionicons
+              name="checkmark-circle-outline"
+              color={colors["sucess-color"]}
+              size={19}
+            />
+          </View>
+          <View className="flex-1">
+            <Text
+              style={{ fontSize: moderateScale(14) }}
+              className="text-main-text font-Inter-Medium"
+              numberOfLines={1}
+            >
+              {nomeBanco} reconhecido
             </Text>
-            <Text style={{ fontSize: countLabelSize }} className="text-second-text text-center">
-              possíveis duplicatas
+            <Text
+              style={{ fontSize: moderateScale(10.5) }}
+              className="text-desactived-text"
+              numberOfLines={1}
+            >
+              {nomeArquivo}
+              {periodo ? ` · ${periodo}` : ""}
             </Text>
           </View>
-        )}
-
-        {totalErro > 0 && (
-          <View className="flex-1 bg-error-color/10 border border-error-color/30 rounded-xl p-3 items-center">
-            <Text style={{ fontSize: countValueSize }} className="text-error-color font-Inter-SemiBold">
-              {totalErro}
-            </Text>
-            <Text style={{ fontSize: countLabelSize }} className="text-second-text text-center">
-              linhas ignoradas
-            </Text>
-          </View>
-        )}
-      </View>
-
-      {totalVinculos > 0 && (
-        <View className="flex-row items-center gap-2 bg-active-icon/10 border border-active-icon/30 rounded-xl p-2.5 mb-3">
-          <Text style={{ fontSize: countLabelSize }} className="text-active-icon flex-1">
-            🎯 {totalVinculos} {totalVinculos === 1 ? "transação será vinculada" : "transações serão vinculadas"} a metas ao importar.
-          </Text>
         </View>
-      )}
 
-      {totalSemCategoria > 0 && (
-        <View className="flex-row items-start gap-2 bg-warn-color/10 rounded-lg p-2.5 mb-3">
-          <Ionicons name="pricetag-outline" color={colors["warn-color"]} size={14} style={{ marginTop: 1 }} />
-          <Text style={{ fontSize: countLabelSize }} className="text-second-text flex-1">
-            {totalSemCategoria} {totalSemCategoria === 1 ? "transação ficará" : "transações ficarão"} sem categoria. Toque no chip de categoria de cada linha para definir agora, se quiser.
-          </Text>
+        <View className="mt-3">
+          <GrupoLinhas>
+            <SeletorConta
+              variante="linha"
+              label="Importar para"
+              contaId={contaDestinoId}
+              onSelecionar={(c) => onTrocarContaDestino(c.id)}
+              ultima
+            />
+          </GrupoLinhas>
         </View>
-      )}
 
-      {/* AÇÕES — logo abaixo do resumo, acima da lista longa */}
-      <View className="flex-row gap-2.5 mb-4">
-        <Pressable
-          onPress={onCancelar}
-          disabled={salvando}
-          className="flex-1 py-3 rounded-xl items-center justify-center border border-input-border active:opacity-70"
-          accessibilityRole="button"
-          accessibilityLabel="Cancelar importação"
-        >
-          <Text style={{ fontSize: buttonTextSize }} className="text-second-text font-Inter-Medium">
-            Cancelar
-          </Text>
-        </Pressable>
+        <View className="flex-row gap-2 mt-3">
+          <Numero
+            valor={totalSelecionadas}
+            rotulo="vão entrar"
+            cor={colors["sucess-color"]}
+          />
+          <Numero
+            valor={totais.repetidas}
+            rotulo="repetidas?"
+            cor={colors["warn-color"]}
+          />
+          <Numero
+            valor={totais.semCategoria}
+            rotulo="sem categoria"
+            cor={colors["second-text"]}
+          />
+        </View>
 
-        <Pressable
-          onPress={onConfirmar}
-          disabled={salvando || totalSelecionadas === 0}
-          className={`flex-1 py-3 rounded-xl items-center justify-center ${totalSelecionadas > 0 && !salvando ? "bg-active-icon active:opacity-80" : "bg-active-icon/30"}`}
-          accessibilityRole="button"
-          accessibilityLabel="Confirmar importação"
-          accessibilityState={{ disabled: salvando || totalSelecionadas === 0 }}
-        >
-          <Text style={{ fontSize: buttonTextSize }} className="text-white text-center font-Inter-SemiBold">
-            {salvando ? "Importando..." : `Importar ${totalSelecionadas} ${totalSelecionadas === 1 ? "transação" : "transações"}`}
+        {linhasComErro.length > 0 && (
+          <Text
+            style={{ fontSize: moderateScale(10.5) }}
+            className="text-desactived-text mt-2"
+          >
+            {linhasComErro.length}{" "}
+            {linhasComErro.length === 1
+              ? "linha do arquivo não pôde ser lida e foi ignorada"
+              : "linhas do arquivo não puderam ser lidas e foram ignoradas"}
+            .
           </Text>
-        </Pressable>
+        )}
+        {totalVinculos > 0 && (
+          <Text
+            style={{ fontSize: moderateScale(10.5) }}
+            className="text-active-icon mt-1"
+          >
+            {totalVinculos}{" "}
+            {totalVinculos === 1
+              ? "transação será vinculada"
+              : "transações serão vinculadas"}{" "}
+            a metas.
+          </Text>
+        )}
       </View>
 
       {transacoes.length === 0 ? (
-        <View className="items-center py-4 mb-2">
-          <Ionicons name="alert-circle-outline" color={colors["error-color"]} size={28} />
-          <Text style={{ fontSize: countLabelSize }} className="text-second-text text-center mt-2">
+        <View className="bg-card-background border border-lines-divisions rounded-xl items-center py-8 px-4">
+          <Ionicons
+            name="alert-circle-outline"
+            color={colors["error-color"]}
+            size={28}
+          />
+          <Text
+            style={{ fontSize: moderateScale(12) }}
+            className="text-second-text text-center mt-2"
+          >
             Nenhuma transação pôde ser identificada neste arquivo.
           </Text>
         </View>
       ) : (
         <>
-          <GrupoLinhas
-            titulo="Transações"
-            icone="list-outline"
-            corIcone={colors["second-text"]}
-            linhas={linhasNormais}
-            alturaMaxima={moderateScale(560)}
-            transacoesExcluidas={transacoesExcluidas}
-            vinculosPendentes={vinculosPendentes}
-            onToggle={onToggleTransacao}
-            onAbrirSeletorCategoria={setIndiceEditandoCategoria}
-            onAbrirSeletorMeta={setIndiceEditandoMeta}
-            onRemoverVinculo={onRemoverVinculoMeta}
-          />
+          {/* FILTROS */}
+          <View className="flex-row flex-wrap gap-1.5">
+            <ChipFiltro
+              rotulo="Todas"
+              total={transacoes.length}
+              ativo={filtro === "todas"}
+              onPress={() => trocarFiltro("todas")}
+            />
+            {totais.repetidas > 0 && (
+              <ChipFiltro
+                rotulo="Repetidas"
+                total={totais.repetidas}
+                ativo={filtro === "repetidas"}
+                onPress={() => trocarFiltro("repetidas")}
+              />
+            )}
+            {totais.semCategoria > 0 && (
+              <ChipFiltro
+                rotulo="Sem categoria"
+                total={totais.semCategoria}
+                ativo={filtro === "semCategoria"}
+                onPress={() => trocarFiltro("semCategoria")}
+              />
+            )}
+            {totais.metas > 0 && (
+              <ChipFiltro
+                rotulo="Parecem meta"
+                total={totais.metas}
+                ativo={filtro === "metas"}
+                onPress={() => trocarFiltro("metas")}
+              />
+            )}
+          </View>
 
-          <GrupoLinhas
-            titulo="Transações possíveis de ser metas"
-            icone="flag-outline"
-            corIcone={colors["active-icon"]}
-            descricao="Detectamos que podem ser aportes/retiradas de uma meta. Nada é vinculado sozinho — toque em “Vincular a meta” para confirmar."
-            linhas={linhasMeta}
-            alturaMaxima={moderateScale(280)}
-            transacoesExcluidas={transacoesExcluidas}
-            vinculosPendentes={vinculosPendentes}
-            onToggle={onToggleTransacao}
-            onAbrirSeletorCategoria={setIndiceEditandoCategoria}
-            onAbrirSeletorMeta={setIndiceEditandoMeta}
-            onRemoverVinculo={onRemoverVinculoMeta}
-          />
+          {/* Dicas do filtro ativo */}
+          {filtro === "repetidas" && (
+            <View className="flex-row items-center gap-2">
+              <Text
+                style={{ fontSize: moderateScale(11) }}
+                className="text-second-text flex-1"
+              >
+                Parecem já estar no app. Desmarque as que forem mesmo repetidas.
+              </Text>
+              {repetidasMarcadas.length > 0 && (
+                <Pressable
+                  onPress={() =>
+                    repetidasMarcadas.forEach((l) =>
+                      onToggleTransacao(l.indiceOriginal),
+                    )
+                  }
+                  hitSlop={6}
+                  className="active:opacity-60"
+                  accessibilityRole="button"
+                  accessibilityLabel="Desmarcar todas as repetidas"
+                >
+                  <Text
+                    style={{ fontSize: moderateScale(11.5) }}
+                    className="text-active-icon font-Inter-Medium"
+                  >
+                    Desmarcar todas
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+          {filtro === "semCategoria" && (
+            <Text
+              style={{ fontSize: moderateScale(11) }}
+              className="text-second-text"
+            >
+              Toque em “Escolher categoria” em cada uma. O app aprende para as
+              próximas importações.
+            </Text>
+          )}
+          {filtro === "metas" && (
+            <Text
+              style={{ fontSize: moderateScale(11) }}
+              className="text-second-text"
+            >
+              Parecem aportes ou retiradas de uma meta. Nada é vinculado sozinho
+              — toque em “Parece meta” para escolher.
+            </Text>
+          )}
+
+          {/* LISTA ÚNICA */}
+          <View className="bg-card-background border border-lines-divisions rounded-xl px-3.5">
+            {visiveis.map(({ item, indiceOriginal }, i) => (
+              <ItemPreview
+                key={indiceOriginal}
+                item={item}
+                indiceOriginal={indiceOriginal}
+                incluida={!transacoesExcluidas.has(indiceOriginal)}
+                vinculo={vinculosPendentes.get(indiceOriginal)}
+                onToggle={onToggleTransacao}
+                onAbrirSeletorCategoria={setIndiceEditandoCategoria}
+                onAbrirSeletorMeta={setIndiceEditandoMeta}
+                onRemoverVinculo={onRemoverVinculoMeta}
+                isLast={i === visiveis.length - 1}
+              />
+            ))}
+          </View>
+          {filtradas.length > visiveis.length && (
+            <Pressable
+              onPress={() => setLimite((l) => l + LINHAS_POR_BLOCO)}
+              style={{ borderColor: colors["lines-divisions"] }}
+              className="border rounded-xl py-3 items-center active:opacity-70"
+              accessibilityRole="button"
+              accessibilityLabel="Mostrar mais transações"
+            >
+              <Text
+                style={{ fontSize: moderateScale(12.5) }}
+                className="text-active-icon font-Inter-Medium"
+              >
+                Mostrar mais ({filtradas.length - visiveis.length})
+              </Text>
+            </Pressable>
+          )}
         </>
       )}
 
-      {/* Dropdown de categoria para corrigir uma linha específica —
-          "Sem categoria" não é oferecido aqui (ver permitirSemCategoria). */}
-      <Modal
-        visible={indiceEditandoCategoria !== null}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setIndiceEditandoCategoria(null)}
-        statusBarTranslucent
-        navigationBarTranslucent
+      {/* CATEGORIA de uma linha — "Sem categoria" não é oferecido aqui. */}
+      <FolhaSelecao
+        visivel={indiceEditandoCategoria !== null}
+        onFechar={() => setIndiceEditandoCategoria(null)}
+        rotulo="Definir categoria"
+        titulo={
+          indiceEditandoCategoria !== null
+            ? (transacoes[indiceEditandoCategoria]?.descricao ?? "Categoria")
+            : "Categoria"
+        }
       >
-        <View className="flex-1 justify-end bg-black/50">
-          <View className="bg-card-background rounded-t-2xl p-5 pb-8">
-            <View className="flex-row justify-between items-center mb-4">
-              <Text style={{ fontSize: titleSize }} className="text-main-text font-Inter-SemiBold">
-                Definir categoria
-              </Text>
-              <Pressable
-                onPress={() => setIndiceEditandoCategoria(null)}
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel="Fechar"
-              >
-                <Ionicons name="close" color={colors["second-text"]} size={22} />
-              </Pressable>
-            </View>
+        {categorias.map((c) => (
+          <ItemSelecao
+            key={c.id}
+            esquerda={<IconeSelecao nome={c.icone} cor={c.cor} />}
+            titulo={c.nome}
+            selecionado={c.id === categoriaAtualEdicao}
+            onPress={() => {
+              if (indiceEditandoCategoria !== null)
+                onDefinirCategoria(indiceEditandoCategoria, c.id);
+              setIndiceEditandoCategoria(null);
+            }}
+          />
+        ))}
+      </FolhaSelecao>
 
-            <SeletorCategoria
-              categoriaSelecionada={
-                indiceEditandoCategoria !== null ? transacoes[indiceEditandoCategoria]?.categoriaId ?? null : null
-              }
-              onSelecionar={handleSelecionarCategoria}
-              permitirSemCategoria={false}
-            />
-          </View>
-        </View>
-      </Modal>
-
-      {/* Seletor de meta — escolher qual meta a transação será vinculada.
-          Valor sempre CHEIO (com sinal pelo tipo); ajuste parcial fica
-          para a tela de edição depois de importada. */}
-      <ModalCentralizado
+      {/* META de uma linha — valor sempre CHEIO (com sinal pelo tipo); ajuste
+          parcial fica para a edição da transação depois de importada. */}
+      <FolhaSelecao
         visivel={indiceEditandoMeta !== null}
         onFechar={() => setIndiceEditandoMeta(null)}
+        rotulo="Vincular à meta"
+        titulo={
+          indiceEditandoMeta !== null
+            ? (transacoes[indiceEditandoMeta]?.descricao ?? "Meta")
+            : "Meta"
+        }
       >
-        <View className="flex-row justify-between items-center mb-4">
-          <Text style={{ fontSize: titleSize }} className="text-main-text font-Inter-SemiBold">
-            Vincular à meta
-          </Text>
-          <Pressable
-            onPress={() => setIndiceEditandoMeta(null)}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel="Fechar"
-          >
-            <Ionicons name="close" color={colors["second-text"]} size={22} />
-          </Pressable>
-        </View>
-
         {carregandoMetas ? (
-          <View className="items-center py-6">
-            <Text style={{ fontSize: countLabelSize }} className="text-desactived-text">
-              Carregando metas...
-            </Text>
-          </View>
+          <Text
+            style={{ fontSize: moderateScale(12) }}
+            className="text-desactived-text text-center py-6"
+          >
+            Carregando metas...
+          </Text>
         ) : metasDisponiveis.length === 0 ? (
-          <View className="items-center py-6">
-            <Ionicons name="flag-outline" color={colors["desactived-text"]} size={26} />
-            <Text style={{ fontSize: countLabelSize }} className="text-desactived-text text-center mt-2">
-              Nenhuma meta em andamento. Crie uma meta primeiro para poder vincular transações a ela.
+          <View className="items-center py-6 px-4">
+            <Ionicons
+              name="flag-outline"
+              color={colors["desactived-text"]}
+              size={26}
+            />
+            <Text
+              style={{ fontSize: moderateScale(12) }}
+              className="text-desactived-text text-center mt-2"
+            >
+              Nenhuma meta em andamento. Crie uma meta primeiro para poder
+              vincular transações a ela.
             </Text>
           </View>
         ) : (
-          <ScrollView style={{ maxHeight: moderateScale(300) }} showsVerticalScrollIndicator={false}>
-            <View className="gap-2">
-              {metasDisponiveis.map((meta) => {
-                const icone = obterIconeMeta(meta.icone);
-                const percentual = calcularPercentualMeta(meta);
-                return (
-                  <Pressable
-                    key={meta.id}
-                    onPress={() => {
-                      if (indiceEditandoMeta === null) return;
-                      onDefinirVinculoMeta(indiceEditandoMeta, {
-                        metaId: meta.id,
-                        metaNome: meta.nome,
-                        metaIcone: meta.icone,
-                        metaCor: icone.cor,
-                      });
-                      setIndiceEditandoMeta(null);
-                    }}
-                    className="flex-row items-center gap-3 bg-input-background border border-input-border rounded-xl p-3 active:opacity-70"
-                    accessibilityRole="button"
-                    accessibilityLabel={`${meta.nome}, ${percentual}% concluído`}
-                  >
-                    <View
-                      style={{ backgroundColor: `${icone.cor}22` }}
-                      className="w-10 h-10 rounded-full items-center justify-center flex-shrink-0"
-                    >
-                      <Ionicons name={icone.nome} color={icone.cor} size={18} />
-                    </View>
-                    <View className="flex-1">
-                      <Text style={{ fontSize: metaNomeSize }} className="text-main-text font-Inter-Medium" numberOfLines={1}>
-                        {meta.nome}
-                      </Text>
-                      <Text style={{ fontSize: metaProgressoSize }} className="text-desactived-text">
-                        {FormatToCurrency(meta.progressoAtual)} de {FormatToCurrency(meta.valorMeta)} · {percentual}%
-                      </Text>
-                    </View>
-                    <Ionicons name="chevron-forward" color={colors["second-text"]} size={16} />
-                  </Pressable>
-                );
-              })}
-            </View>
-          </ScrollView>
+          metasDisponiveis.map((meta) => {
+            const icone = obterIconeMeta(meta.icone);
+            const percentual = calcularPercentualMeta(meta);
+            return (
+              <ItemSelecao
+                key={meta.id}
+                esquerda={<IconeSelecao nome={icone.nome} cor={icone.cor} />}
+                titulo={meta.nome}
+                detalhe={`${FormatToCurrency(meta.progressoAtual)} de ${FormatToCurrency(meta.valorMeta)} · ${percentual}%`}
+                onPress={() => {
+                  if (indiceEditandoMeta === null) return;
+                  onDefinirVinculoMeta(indiceEditandoMeta, {
+                    metaId: meta.id,
+                    metaNome: meta.nome,
+                    metaIcone: meta.icone,
+                    metaCor: icone.cor,
+                  });
+                  setIndiceEditandoMeta(null);
+                }}
+              />
+            );
+          })
         )}
-      </ModalCentralizado>
+      </FolhaSelecao>
     </View>
   );
 }
 
 export const PreviewImportacao = memo(PreviewImportacaoBase);
+
+/**
+ * Rodapé FIXO da etapa Revisar: "Importar N transações" sempre à vista,
+ * por mais longa que seja a lista, e Cancelar ao lado.
+ */
+export const BarraImportacao = memo(function BarraImportacao({
+  totalSelecionadas,
+  onConfirmar,
+  onCancelar,
+}: {
+  totalSelecionadas: number;
+  onConfirmar: () => void;
+  onCancelar: () => void;
+}) {
+  const colors = useThemeColors();
+  const pode = totalSelecionadas > 0;
+  return (
+    <View
+      style={{
+        position: "absolute",
+        left: 0,
+        right: 0,
+        bottom: 0,
+        // A página já fica dentro do padding da tela (p-6) — só um respiro.
+        paddingBottom: 4,
+        backgroundColor: colors["main-background"],
+        borderTopWidth: 1,
+        borderColor: colors["lines-divisions"],
+      }}
+      className="flex-row gap-2.5 pt-3"
+    >
+      <Pressable
+        onPress={onCancelar}
+        style={{ borderColor: colors["input-border"] }}
+        className="px-4 py-3.5 rounded-xl items-center justify-center border active:opacity-70"
+        accessibilityRole="button"
+        accessibilityLabel="Cancelar importação"
+      >
+        <Text
+          style={{ fontSize: moderateScale(14) }}
+          className="text-second-text font-Inter-Medium"
+        >
+          Cancelar
+        </Text>
+      </Pressable>
+      <Pressable
+        onPress={onConfirmar}
+        disabled={!pode}
+        style={{
+          backgroundColor: pode
+            ? colors["active-icon"]
+            : `${colors["active-icon"]}55`,
+        }}
+        className="flex-1 py-3.5 rounded-xl items-center justify-center active:opacity-80"
+        accessibilityRole="button"
+        accessibilityLabel="Confirmar importação"
+        accessibilityState={{ disabled: !pode }}
+      >
+        <Text
+          style={{ fontSize: moderateScale(14) }}
+          className="text-white font-Inter-SemiBold"
+        >
+          Importar {totalSelecionadas}{" "}
+          {totalSelecionadas === 1 ? "transação" : "transações"}
+        </Text>
+      </Pressable>
+    </View>
+  );
+});

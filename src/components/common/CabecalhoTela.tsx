@@ -1,9 +1,9 @@
 import { memo, ReactNode } from "react";
-import { View, Text, Pressable } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { BotaoCabecalho } from "@/components/common/CabecalhoAba";
+import { View, Text } from "react-native";
 import { moderateScale } from "@/utils/scale";
 import { useThemeColors } from "@/theme/useThemeColors";
-import { useNavigation } from "@/context/NavigationContext";
+import { useNavegacaoAcoes } from "@/context/NavigationContext";
 
 type Props = {
   titulo: string;
@@ -19,21 +19,12 @@ type Props = {
  */
 function CabecalhoTelaBase({ titulo, subtitulo, direita }: Props) {
   const colors = useThemeColors();
-  const { goBack } = useNavigation();
+  const { goBack } = useNavegacaoAcoes();
   const titleSize = moderateScale(22);
 
   return (
     <View className="w-full flex-row items-center gap-3">
-      <Pressable
-        onPress={goBack}
-        style={{ backgroundColor: colors["input-background"], borderColor: colors["input-border"] }}
-        className="w-9 h-9 rounded-full border items-center justify-center active:opacity-70"
-        accessibilityRole="button"
-        accessibilityLabel="Voltar"
-        hitSlop={8}
-      >
-        <Ionicons name="arrow-back" color={colors["main-text"]} size={18} />
-      </Pressable>
+      <BotaoCabecalho icone="arrow-back" onPress={goBack} rotulo="Voltar" />
 
       <View className="flex-1">
         <Text

@@ -44,6 +44,12 @@ const themes = {
       "--color-inter-bank": "#FF7A01",
       "--color-nubank": "#8D11DA",
       "--color-bancoDoBrasil": "#FDFC30",
+      // Cores com transparência (ver comentário em global.css).
+      "--color-lines-divisions-60": "#E2E6EC99",
+      "--color-lines-divisions-30": "#E2E6EC4D",
+      "--color-input-background-50": "#F0F2F680",
+      "--color-input-border-50": "#CBD2DC80",
+      "--color-active-icon-30": "#7C3AED4D",
     },
     dark: {
       "--color-main-background": "#0B0F14",
@@ -63,6 +69,12 @@ const themes = {
       "--color-inter-bank": "#FF7A01",
       "--color-nubank": "#8D11DA",
       "--color-bancoDoBrasil": "#FDFC30",
+      // Cores com transparência (ver comentário em global.css).
+      "--color-lines-divisions-60": "#232C3B99",
+      "--color-lines-divisions-30": "#232C3B4D",
+      "--color-input-background-50": "#0F141B80",
+      "--color-input-border-50": "#2F3A4D80",
+      "--color-active-icon-30": "#8D51E64D",
     },
   },
 };

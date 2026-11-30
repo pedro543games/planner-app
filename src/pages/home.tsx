@@ -1,32 +1,55 @@
 import { useCallback, useState } from "react";
-import { ScrollView, Text, View, Pressable } from "react-native";
-import { moderateScale, scale } from "@/utils/scale";
-import { useThemeColors } from "@/theme/useThemeColors";
-import { Ionicons } from "@expo/vector-icons";
+import { CabecalhoAba, BotaoCabecalho } from "@/components/common/CabecalhoAba";
+import { ScrollView, View } from "react-native";
 import { Resumo } from "@/components/HomeComp/Resumo";
 import { UltimasTransacoes } from "@/components/HomeComp/UltimasTransacoes";
 import { AtalhoRelatorio } from "@/components/HomeComp/AtalhoRelatorio";
 import { AnaliseGrafica } from "@/components/HomeComp/AnaliseGrafica";
+import { AvisoExemplos, PrimeirosPassos } from "@/components/HomeComp/InicioGuiado";
 import { BarraFiltros } from "@/components/common/BarraFiltros";
 import { SeletorPeriodoPersonalizado } from "@/components/common/SeletorPeriodoPersonalizado";
 import { useFiltrosTransacao } from "@/hooks/useFiltrosTransacao";
 import { useContas } from "@/context/ContasContext";
 import { usePerfil } from "@/context/PerfilContext";
-import { useNavigation } from "@/context/NavigationContext";
+import { useNavegacaoAcoes } from "@/context/NavigationContext";
 import { useNotificacoes } from "@/context/NotificacoesContext";
+import {
+  EntradaAnimada,
+  RolagemVisivelProvider,
+  SecaoSobDemanda,
+  useRolagemVisivel,
+} from "@/components/common/animacoes";
 
+// Espaço reservado (px) enquanto as seções abaixo da dobra não montam —
+// perto da altura real para a rolagem não "pular" quando elas aparecem.
+const ALTURA_ESTIMADA_TRANSACOES = 330;
+const ALTURA_ESTIMADA_ANALISE = 560;
+
+// Atraso entre a entrada de um cartão e o próximo (ms).
+const PASSO_ENTRADA = 90;
+
+/**
+ * A Home monta só o que a rolagem já alcançou: "Últimas transações" e
+ * "Análise gráfica" (com suas queries e animações) esperam o usuário
+ * rolar até perto delas. Ver SecaoSobDemanda.
+ */
 export function Home() {
-  const colors = useThemeColors();
-  const titleSize = moderateScale(22);
-  const subtitleSize = moderateScale(12);
-  const avatarSize = moderateScale(40);
+  return (
+    <RolagemVisivelProvider>
+      <HomeConteudo />
+    </RolagemVisivelProvider>
+  );
+}
+
+function HomeConteudo() {
+  const { onScroll, onLayout } = useRolagemVisivel();
 
   // Vem do PerfilProvider (carregado uma vez no _layout.tsx) — sem
   // refetch nem delay a cada vez que a Home remonta.
   const { perfil } = usePerfil();
   const nomeUsuario = perfil.nome || "Usuário";
 
-  const { navigate } = useNavigation();
+  const { navigate } = useNavegacaoAcoes();
   const { naoLidas } = useNotificacoes();
 
   // Estado de filtros LOCAL desta tela — independente do Planejamento
@@ -63,90 +86,74 @@ export function Home() {
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: 100 }}
       removeClippedSubviews
+      onScroll={onScroll}
+      onLayout={onLayout}
+      scrollEventThrottle={16}
     >
       <View className="flex-col gap-4">
         {/* HEADER */}
-        <View className="w-full flex-row justify-between items-center">
-          <View className="flex-1">
-            <Text
-              style={{ fontSize: titleSize, letterSpacing: titleSize * -0.05 }}
-              className="text-main-text font-Inter-SemiBold"
-              numberOfLines={1}
-            >
-              Olá, {nomeUsuario}
-            </Text>
-            <Text
-              style={{
-                fontSize: subtitleSize,
-                letterSpacing: subtitleSize * -0.04,
-              }}
-              className="text-second-text"
-            >
-              Aqui está o resumo de sua vida financeira.
-            </Text>
-          </View>
-
-          <Pressable
-            onPress={() => navigate("notificacoes")}
-            style={{
-              width: avatarSize,
-              height: avatarSize,
-              borderRadius: avatarSize / 2,
-            }}
-            className="bg-input-background border border-input-border/50 items-center justify-center active:opacity-70"
-            accessibilityRole="button"
-            accessibilityLabel={
-              naoLidas > 0
-                ? `Notificações, ${naoLidas} não lida${naoLidas > 1 ? "s" : ""}`
-                : "Notificações"
+        <EntradaAnimada>
+          <CabecalhoAba
+            titulo={`Olá, ${nomeUsuario}`}
+            subtitulo="Aqui está o resumo de sua vida financeira."
+            direita={
+              <BotaoCabecalho
+                icone="notifications-outline"
+                onPress={() => navigate("notificacoes")}
+                contador={naoLidas}
+                rotulo={
+                  naoLidas > 0
+                    ? `Notificações, ${naoLidas} não lida${naoLidas > 1 ? "s" : ""}`
+                    : "Notificações"
+                }
+              />
             }
-          >
-            <Ionicons
-              name="notifications-outline"
-              color={colors["desactived-text"]}
-              size={scale(16)}
-            />
-            {naoLidas > 0 && (
-              <View
-                className="absolute bg-error-color rounded-full items-center justify-center border border-main-background"
-                style={{
-                  minWidth: scale(16),
-                  height: scale(16),
-                  paddingHorizontal: scale(3),
-                  top: -scale(2),
-                  right: -scale(2),
-                }}
-              >
-                <Text
-                  style={{ fontSize: scale(9), lineHeight: scale(12) }}
-                  className="text-white font-Inter-Bold"
-                >
-                  {naoLidas > 9 ? "9+" : naoLidas}
-                </Text>
-              </View>
-            )}
-          </Pressable>
-        </View>
-
-        {/* BODY */}
-        <View className="flex-col gap-4">
-          <Resumo />
-          <AtalhoRelatorio />
-          <UltimasTransacoes />
-
-          <BarraFiltros
-            bancos={bancos}
-            filtros={filtros}
-            possuiFiltrosAtivos={possuiFiltrosAtivos}
-            onAlternarBanco={alternarBanco}
-            onLimparBanco={limparFiltroBanco}
-            onAlternarCategoria={alternarCategoria}
-            onLimparCategoria={limparFiltroCategoria}
-            onDefinirPeriodoPreset={definirPeriodoPreset}
-            onAbrirPeriodoPersonalizado={() => setModalPeriodoAberto(true)}
-            onLimparTodos={limparTodosFiltros}
           />
-          <AnaliseGrafica filtrosParaQuery={filtrosParaQuery} />
+        </EntradaAnimada>
+
+        {/* BODY — cartões entram em sequência. */}
+        <View className="flex-col gap-4">
+          {/* Usuário novo: aviso de exemplos e Primeiros passos (somem sozinhos). */}
+          <AvisoExemplos />
+          <PrimeirosPassos />
+          <EntradaAnimada atraso={PASSO_ENTRADA}>
+            <Resumo />
+          </EntradaAnimada>
+          <EntradaAnimada atraso={PASSO_ENTRADA * 2}>
+            <AtalhoRelatorio />
+          </EntradaAnimada>
+
+          <SecaoSobDemanda alturaEstimada={ALTURA_ESTIMADA_TRANSACOES}>
+            <EntradaAnimada atraso={PASSO_ENTRADA * 3}>
+              <UltimasTransacoes />
+            </EntradaAnimada>
+          </SecaoSobDemanda>
+
+          {/* Montada só quando a rolagem chega perto: entra sem atraso. */}
+          <SecaoSobDemanda alturaEstimada={ALTURA_ESTIMADA_ANALISE}>
+            <EntradaAnimada>
+              <AnaliseGrafica
+                filtrosParaQuery={filtrosParaQuery}
+                possuiFiltrosAtivos={possuiFiltrosAtivos}
+                periodoAtivo={filtros.periodoPreset}
+                onDefinirPeriodoPreset={definirPeriodoPreset}
+                barraFiltros={
+                  <BarraFiltros
+                    bancos={bancos}
+                    filtros={filtros}
+                    possuiFiltrosAtivos={possuiFiltrosAtivos}
+                    onAlternarBanco={alternarBanco}
+                    onLimparBanco={limparFiltroBanco}
+                    onAlternarCategoria={alternarCategoria}
+                    onLimparCategoria={limparFiltroCategoria}
+                    onDefinirPeriodoPreset={definirPeriodoPreset}
+                    onAbrirPeriodoPersonalizado={() => setModalPeriodoAberto(true)}
+                    onLimparTodos={limparTodosFiltros}
+                  />
+                }
+              />
+            </EntradaAnimada>
+          </SecaoSobDemanda>
         </View>
       </View>
 

@@ -2,7 +2,8 @@ import { moderateScale } from "@/utils/scale";
 import { FormatToCurrency } from "@/utils/formatNumber";
 import { Ionicons } from "@expo/vector-icons";
 import { useThemeColors } from "@/theme/useThemeColors";
-import { View, Text, ActivityIndicator } from "react-native";
+import { View, Text } from "react-native";
+import { Carregando } from "@/components/common/Carregando";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { calcularResumoReceitasDespesas } from "@/database/queries";
 import { somarCompromissosNaoPagosNoPeriodo } from "@/database/compromissosQueries";
@@ -155,7 +156,7 @@ function VisaoGeralMesBase() {
 
       {carregando ? (
         <View className="items-center py-6">
-          <ActivityIndicator color={colors["active-icon"]} />
+          <Carregando />
         </View>
       ) : (
         <View className="flex-row flex-wrap gap-y-3">

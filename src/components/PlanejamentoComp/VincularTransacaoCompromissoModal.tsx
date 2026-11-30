@@ -1,11 +1,24 @@
 import { useThemeColors } from "@/theme/useThemeColors";
+import { useAnimacaoModal } from "@/hooks/useAnimacaoModal";
 import { moderateScale } from "@/utils/scale";
 import { FormatToCurrency } from "@/utils/formatNumber";
 import { Ionicons } from "@expo/vector-icons";
-import { View, Text, Pressable, TextInput, FlatList, Modal, Animated, Easing } from "react-native";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import {
+  View,
+  Text,
+  Pressable,
+  TextInput,
+  FlatList,
+  Modal,
+  Animated,
+} from "react-native";
+import { memo, useEffect, useMemo, useState } from "react";
 import { useDialogo } from "@/context/DialogoContext";
-import { useTransacoes, Transacao, mapearParaTransacaoUI } from "@/context/TransacoesContext";
+import {
+  useTransacoes,
+  Transacao,
+  mapearParaTransacaoUI,
+} from "@/context/TransacoesContext";
 import { listarTransacoesFiltradas } from "@/database/queries";
 import { useCompromissos } from "@/context/CompromissosContext";
 import { Compromisso } from "@/database/compromissosQueries";
@@ -60,10 +73,7 @@ function diasDeDiferenca(isoA: string, isoB: string): number {
 // Normaliza para busca: minúsculas + sem acento, para "agua" casar com
 // "Água" etc.
 function normalizarBusca(texto: string): string {
-  return texto
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "");
+  return texto.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
 type TransacaoAvaliada = {
@@ -105,48 +115,76 @@ const LinhaTransacao = memo(function LinhaTransacao({
       accessibilityRole="button"
       accessibilityLabel={`${transacao.nome}, ${FormatToCurrency(transacao.valor)}, ${transacao.data}${
         item.compativel ? ", compatível" : ""
-      }${item.jaVinculada ? ", já vinculada a outro compromisso" : ""}`}
+      }${item.jaVinculada ? ", já vinculada a outra conta" : ""}`}
     >
       <View
         style={{ backgroundColor: `${transacao.banco.cor}22` }}
         className="w-9 h-9 rounded-full items-center justify-center flex-shrink-0"
       >
-        <Text style={{ fontSize: 9, color: transacao.banco.cor }} className="font-Inter-Bold">
+        <Text
+          style={{ fontSize: 9, color: transacao.banco.cor }}
+          className="font-Inter-Bold"
+        >
           {transacao.banco.sigla}
         </Text>
       </View>
 
       <View className="flex-1">
-        <Text style={{ fontSize: rowTitleSize }} className="text-main-text font-Inter-Medium" numberOfLines={1}>
+        <Text
+          style={{ fontSize: rowTitleSize }}
+          className="text-main-text font-Inter-Medium"
+          numberOfLines={1}
+        >
           {transacao.nome}
         </Text>
         <View className="flex-row items-center gap-2 mt-0.5">
-          <Text style={{ fontSize: rowMetaSize }} className="text-desactived-text">
+          <Text
+            style={{ fontSize: rowMetaSize }}
+            className="text-desactived-text"
+          >
             {transacao.data}
           </Text>
           {item.compativel && !item.jaVinculada && (
-            <View style={{ backgroundColor: `${colors["sucess-color"]}22` }} className="px-1.5 py-0.5 rounded-full">
-              <Text style={{ fontSize: badgeSize, color: colors["sucess-color"] }} className="font-Inter-Medium">
+            <View
+              style={{ backgroundColor: `${colors["sucess-color"]}22` }}
+              className="px-1.5 py-0.5 rounded-full"
+            >
+              <Text
+                style={{ fontSize: badgeSize, color: colors["sucess-color"] }}
+                className="font-Inter-Medium"
+              >
                 Compatível
               </Text>
             </View>
           )}
           {item.jaVinculada && (
-            <Text style={{ fontSize: badgeSize }} className="text-desactived-text">
+            <Text
+              style={{ fontSize: badgeSize }}
+              className="text-desactived-text"
+            >
               Já vinculada a outro compromisso
             </Text>
           )}
         </View>
       </View>
 
-      <Text style={{ fontSize: rowValueSize }} className="text-main-text font-Inter-SemiBold" numberOfLines={1}>
+      <Text
+        style={{ fontSize: rowValueSize }}
+        className="text-main-text font-Inter-SemiBold"
+        numberOfLines={1}
+      >
         {FormatToCurrency(transacao.valor)}
       </Text>
     </Pressable>
   );
 });
 
-function VincularTransacaoCompromissoModalBase({ visivel, compromisso, onFechar, onVincular }: Props) {
+function VincularTransacaoCompromissoModalBase({
+  visivel,
+  compromisso,
+  onFechar,
+  onVincular,
+}: Props) {
   const colors = useThemeColors();
   const { confirmar } = useDialogo();
   const titleSize = moderateScale(17);
@@ -169,7 +207,12 @@ function VincularTransacaoCompromissoModalBase({ visivel, compromisso, onFechar,
       .then((linhas) => {
         if (ativo) setTransacoes(linhas.map(mapearParaTransacaoUI));
       })
-      .catch((e) => console.warn("[VincularTransacaoCompromisso] Falha ao carregar saídas:", e));
+      .catch((e) =>
+        console.warn(
+          "[VincularTransacaoCompromisso] Falha ao carregar saídas:",
+          e,
+        ),
+      );
     return () => {
       ativo = false;
     };
@@ -188,32 +231,12 @@ function VincularTransacaoCompromissoModalBase({ visivel, compromisso, onFechar,
   // padrão do ModalCentralizado. Este modal não usa aquele shell porque
   // precisa de um FlatList como raiz do conteúdo (um ScrollView externo
   // anularia a virtualização).
-  const [montado, setMontado] = useState(visivel);
-  const progresso = useRef(new Animated.Value(0)).current;
+  const { montado, progresso, aoMostrar } = useAnimacaoModal(visivel, 200, 150);
 
-  useEffect(() => {
-    if (visivel) {
-      setMontado(true);
-      progresso.setValue(0);
-      Animated.timing(progresso, {
-        toValue: 1,
-        duration: 200,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
-    } else {
-      Animated.timing(progresso, {
-        toValue: 0,
-        duration: 150,
-        easing: Easing.in(Easing.cubic),
-        useNativeDriver: true,
-      }).start(({ finished }) => {
-        if (finished) setMontado(false);
-      });
-    }
-  }, [visivel, progresso]);
-
-  const escala = progresso.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] });
+  const escala = progresso.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.94, 1],
+  });
 
   // Transações já usadas por OUTRO compromisso — continuam aparecendo,
   // mas desabilitadas, para o usuário não vincular a mesma transação a
@@ -242,7 +265,8 @@ function VincularTransacaoCompromissoModalBase({ visivel, compromisso, onFechar,
         transacao,
         dataIso,
         nomeBusca: normalizarBusca(transacao.nome),
-        compativel: Math.abs(transacao.valor - compromisso.valor) < TOLERANCIA_VALOR,
+        compativel:
+          Math.abs(transacao.valor - compromisso.valor) < TOLERANCIA_VALOR,
         distanciaDias: diasDeDiferenca(dataIso, compromisso.dataVencimento),
         jaVinculada: idsJaVinculados.has(transacao.id),
       });
@@ -253,7 +277,8 @@ function VincularTransacaoCompromissoModalBase({ visivel, compromisso, onFechar,
     // já resolvido (ordena corretamente como texto puro).
     avaliadas.sort((a, b) => {
       if (a.compativel !== b.compativel) return a.compativel ? -1 : 1;
-      if (a.distanciaDias !== b.distanciaDias) return a.distanciaDias - b.distanciaDias;
+      if (a.distanciaDias !== b.distanciaDias)
+        return a.distanciaDias - b.distanciaDias;
       return b.dataIso.localeCompare(a.dataIso);
     });
 
@@ -274,7 +299,7 @@ function VincularTransacaoCompromissoModalBase({ visivel, compromisso, onFechar,
       titulo: "Vincular esta transação?",
       mensagem:
         `${transacao.nome} · ${FormatToCurrency(transacao.valor)} · ${transacao.data}\n\n` +
-        "Isso só marca o compromisso como pago. O valor e os dados da transação não são alterados.",
+        "Isso só marca a conta como paga. O valor e os dados da transação não são alterados.",
       textoConfirmar: "Vincular",
     });
     if (ok) {
@@ -288,6 +313,7 @@ function VincularTransacaoCompromissoModalBase({ visivel, compromisso, onFechar,
       visible={montado}
       transparent
       animationType="none"
+      onShow={aoMostrar}
       onRequestClose={onFechar}
       statusBarTranslucent
       navigationBarTranslucent
@@ -304,7 +330,12 @@ function VincularTransacaoCompromissoModalBase({ visivel, compromisso, onFechar,
             backgroundColor: "rgba(0,0,0,0.6)",
           }}
         >
-          <Pressable style={{ flex: 1 }} onPress={onFechar} accessibilityRole="button" accessibilityLabel="Fechar" />
+          <Pressable
+            style={{ flex: 1 }}
+            onPress={onFechar}
+            accessibilityRole="button"
+            accessibilityLabel="Fechar"
+          />
         </Animated.View>
 
         <Animated.View
@@ -320,45 +351,90 @@ function VincularTransacaoCompromissoModalBase({ visivel, compromisso, onFechar,
             <View className="p-5 pb-3">
               <View className="flex-row justify-between items-start mb-3">
                 <View className="flex-1 pr-2">
-                  <Text style={{ fontSize: titleSize }} className="text-main-text font-Inter-SemiBold">
+                  <Text
+                    style={{ fontSize: titleSize }}
+                    className="text-main-text font-Inter-SemiBold"
+                  >
                     Vincular transação
                   </Text>
                   {compromisso && (
-                    <Text style={{ fontSize: subtitleSize }} className="text-second-text mt-1" numberOfLines={2}>
-                      {compromisso.nome} · {FormatToCurrency(compromisso.valor)} · vence{" "}
-                      {compromisso.dataVencimento.split("-").reverse().join("/")}
+                    <Text
+                      style={{ fontSize: subtitleSize }}
+                      className="text-second-text mt-1"
+                      numberOfLines={2}
+                    >
+                      {compromisso.nome} · {FormatToCurrency(compromisso.valor)}{" "}
+                      · vence{" "}
+                      {compromisso.dataVencimento
+                        .split("-")
+                        .reverse()
+                        .join("/")}
                     </Text>
                   )}
                 </View>
-                <Pressable onPress={onFechar} hitSlop={10} accessibilityRole="button" accessibilityLabel="Fechar">
-                  <Ionicons name="close" color={colors["second-text"]} size={22} />
+                <Pressable
+                  onPress={onFechar}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Fechar"
+                >
+                  <Ionicons
+                    name="close"
+                    color={colors["second-text"]}
+                    size={22}
+                  />
                 </Pressable>
               </View>
 
               <View className="flex-row items-start gap-2 bg-input-background border border-lines-divisions rounded-xl p-3 mb-3">
-                <Ionicons name="information-circle-outline" color={colors["active-icon"]} size={16} />
-                <Text style={{ fontSize: noteSize }} className="text-second-text flex-1">
-                  Selecionar uma transação apenas marca o compromisso como pago. O valor e os dados da
-                  transação não são alterados. O Unify não cria transações — cadastre ou importe a
-                  transação real antes.
+                <Ionicons
+                  name="information-circle-outline"
+                  color={colors["active-icon"]}
+                  size={16}
+                />
+                <Text
+                  style={{ fontSize: noteSize }}
+                  className="text-second-text flex-1"
+                >
+                  Selecionar uma transação apenas marca o compromisso como pago.
+                  O valor e os dados da transação não são alterados. O Unify não
+                  cria transações — cadastre ou importe a transação real antes.
                 </Text>
               </View>
 
               <View className="flex-row items-center gap-2 bg-input-background border border-input-border rounded-xl px-3 py-2">
-                <Ionicons name="search-outline" color={colors["second-text"]} size={16} />
+                <Ionicons
+                  name="search-outline"
+                  color={colors["second-text"]}
+                  size={16}
+                />
                 <TextInput
                   value={busca}
                   onChangeText={setBusca}
                   placeholder="Buscar por nome"
                   placeholderTextColor={colors["desactived-text"]}
                   returnKeyType="search"
-                  style={{ flex: 1, color: colors["main-text"], fontSize: inputSize, padding: 0 }}
+                  style={{
+                    flex: 1,
+                    color: colors["main-text"],
+                    fontSize: inputSize,
+                    padding: 0,
+                  }}
                   className="font-Inter-Regular"
                   accessibilityLabel="Buscar transação por nome"
                 />
                 {busca.length > 0 && (
-                  <Pressable onPress={() => setBusca("")} hitSlop={8} accessibilityRole="button" accessibilityLabel="Limpar busca">
-                    <Ionicons name="close-circle" color={colors["second-text"]} size={16} />
+                  <Pressable
+                    onPress={() => setBusca("")}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Limpar busca"
+                  >
+                    <Ionicons
+                      name="close-circle"
+                      color={colors["second-text"]}
+                      size={16}
+                    />
                   </Pressable>
                 )}
               </View>
@@ -366,8 +442,15 @@ function VincularTransacaoCompromissoModalBase({ visivel, compromisso, onFechar,
 
             {listaVisivel.length === 0 ? (
               <View className="items-center px-5 pb-8 pt-2">
-                <Ionicons name="receipt-outline" color={colors["desactived-text"]} size={26} />
-                <Text style={{ fontSize: emptySize }} className="text-desactived-text text-center mt-2">
+                <Ionicons
+                  name="receipt-outline"
+                  color={colors["desactived-text"]}
+                  size={26}
+                />
+                <Text
+                  style={{ fontSize: emptySize }}
+                  className="text-desactived-text text-center mt-2"
+                >
                   {listaCompleta.length === 0
                     ? "Nenhuma transação de saída cadastrada. Importe ou registre a transação real primeiro — o compromisso continua pendente até lá."
                     : "Nenhuma transação encontrada para essa busca."}
@@ -377,9 +460,15 @@ function VincularTransacaoCompromissoModalBase({ visivel, compromisso, onFechar,
               <FlatList
                 data={listaVisivel}
                 keyExtractor={(item) => item.transacao.id}
-                renderItem={({ item }) => <LinhaTransacao item={item} onSelecionar={handleSelecionar} />}
+                renderItem={({ item }) => (
+                  <LinhaTransacao item={item} onSelecionar={handleSelecionar} />
+                )}
                 ItemSeparatorComponent={SeparadorLista}
-                contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20, paddingTop: 4 }}
+                contentContainerStyle={{
+                  paddingHorizontal: 20,
+                  paddingBottom: 20,
+                  paddingTop: 4,
+                }}
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
                 initialNumToRender={12}
@@ -399,4 +488,6 @@ function SeparadorLista() {
   return <View style={{ height: 8 }} />;
 }
 
-export const VincularTransacaoCompromissoModal = memo(VincularTransacaoCompromissoModalBase);
+export const VincularTransacaoCompromissoModal = memo(
+  VincularTransacaoCompromissoModalBase,
+);

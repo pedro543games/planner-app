@@ -1,7 +1,8 @@
 import { useThemeColors } from "@/theme/useThemeColors";
 import { moderateScale } from "@/utils/scale";
 import { FormatToCurrency } from "@/utils/formatNumber";
-import { View, Text, ActivityIndicator } from "react-native";
+import { View, Text } from "react-native";
+import { Carregando } from "@/components/common/Carregando";
 import Svg, { Circle } from "react-native-svg";
 import { memo, useEffect, useMemo, useState } from "react";
 import { listarResumoPorCategoria, FiltrosTransacao } from "@/database/queries";
@@ -115,7 +116,7 @@ function DistribuicaoOrcamentoBase({ filtrosParaQuery }: Props) {
 
       {carregando ? (
         <View className="items-center py-8">
-          <ActivityIndicator color={colors["active-icon"]} />
+          <Carregando />
         </View>
       ) : fatias.length === 0 ? (
         <View className="items-center py-6">

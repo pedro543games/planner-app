@@ -6,8 +6,7 @@ import { View, Text, Pressable } from "react-native";
 import { memo, useMemo } from "react";
 import { EventoAgenda, TipoEventoAgenda } from "@/database/agendaQueries";
 import { SeletorMesAno } from "@/components/common/SeletorMesAno";
-
-const DIAS_SEMANA = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
+import { DIAS_SEMANA, dividirEmSemanas, montarGrade } from "@/utils/gradeCalendario";
 
 // Cor do pontinho por tipo de evento — mesma paleta da legenda.
 const COR_POR_TIPO: Record<TipoEventoAgenda, string> = {
@@ -17,45 +16,6 @@ const COR_POR_TIPO: Record<TipoEventoAgenda, string> = {
   lembrete: coresIdentidade["error-color"],
   recorrencia: coresIdentidade["desactived-text"],
 };
-
-type DiaCelula = {
-  dataIso: string;
-  numero: number;
-  dentroDoMes: boolean;
-};
-
-function paraIso(ano: number, mes: number, dia: number): string {
-  return `${ano}-${String(mes + 1).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
-}
-
-/** Monta a grade de 6 semanas (42 células) para o mês informado, incluindo os dias de preenchimento do mês anterior/seguinte. */
-function montarGrade(ano: number, mes: number): DiaCelula[] {
-  const primeiroDiaSemana = new Date(ano, mes, 1).getDay();
-  const totalDiasNoMes = new Date(ano, mes + 1, 0).getDate();
-  const totalDiasMesAnterior = new Date(ano, mes, 0).getDate();
-
-  const celulas: DiaCelula[] = [];
-
-  for (let i = 0; i < primeiroDiaSemana; i++) {
-    const dia = totalDiasMesAnterior - primeiroDiaSemana + i + 1;
-    const mesAnterior = mes === 0 ? 11 : mes - 1;
-    const anoAnterior = mes === 0 ? ano - 1 : ano;
-    celulas.push({ dataIso: paraIso(anoAnterior, mesAnterior, dia), numero: dia, dentroDoMes: false });
-  }
-
-  for (let dia = 1; dia <= totalDiasNoMes; dia++) {
-    celulas.push({ dataIso: paraIso(ano, mes, dia), numero: dia, dentroDoMes: true });
-  }
-
-  const restante = 42 - celulas.length;
-  for (let dia = 1; dia <= restante; dia++) {
-    const mesSeguinte = mes === 11 ? 0 : mes + 1;
-    const anoSeguinte = mes === 11 ? ano + 1 : ano;
-    celulas.push({ dataIso: paraIso(anoSeguinte, mesSeguinte, dia), numero: dia, dentroDoMes: false });
-  }
-
-  return celulas;
-}
 
 type Props = {
   anoExibido: number;
@@ -86,13 +46,7 @@ function CalendarioMensalBase({
   const hojeButtonSize = moderateScale(12);
 
   const grade = useMemo(() => montarGrade(anoExibido, mesExibido), [anoExibido, mesExibido]);
-  const semanas = useMemo(() => {
-    const resultado: DiaCelula[][] = [];
-    for (let i = 0; i < grade.length; i += 7) {
-      resultado.push(grade.slice(i, i + 7));
-    }
-    return resultado;
-  }, [grade]);
+  const semanas = useMemo(() => dividirEmSemanas(grade), [grade]);
 
   return (
     <View className="bg-card-background border border-lines-divisions rounded-xl p-4">
@@ -202,7 +156,7 @@ function CalendarioMensalBase({
 
       {/* Legenda */}
       <View className="flex-row flex-wrap gap-x-4 gap-y-1.5 mt-4 pt-3 border-t border-lines-divisions">
-        <LegendaItem cor={COR_POR_TIPO.compromisso} rotulo="Compromissos e boletos" />
+        <LegendaItem cor={COR_POR_TIPO.compromisso} rotulo="Contas a pagar e boletos" />
         <LegendaItem cor={COR_POR_TIPO.meta} rotulo="Metas" />
         <LegendaItem cor={COR_POR_TIPO.recorrencia} rotulo="Recorrências previstas" />
         <LegendaItem cor={COR_POR_TIPO.investimento} rotulo="Investimentos" />

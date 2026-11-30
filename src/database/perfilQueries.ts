@@ -1,4 +1,5 @@
 import { getDatabase, executarNaFila } from "./database";
+import { SQL_NAO_EXEMPLO } from "./dadosExemplo";
 
 export type TemaPreferido = "sistema" | "claro" | "escuro";
 
@@ -17,6 +18,9 @@ export type PerfilUsuario = {
   temaPreferido: TemaPreferido;
   // Pede biometria/PIN do aparelho para abrir o app (migration 25).
   bloqueioAtivo: boolean;
+  // Quando o usuário exportou o último backup (ISO). `null` = nunca
+  // (migration 27). Mostrado no Perfil como lembrete.
+  ultimoBackupEm: string | null;
 };
 
 /**
@@ -35,8 +39,9 @@ export async function obterPerfil(): Promise<PerfilUsuario> {
       notificacoes_ativas: number | null;
       tema_preferido: string | null;
       bloqueio_ativo: number | null;
+      ultimo_backup_em: string | null;
     }>(
-      `SELECT nome, email, avatar_uri, notificacoes_ativas, tema_preferido, bloqueio_ativo FROM perfil_usuario WHERE id = 1;`
+      `SELECT nome, email, avatar_uri, notificacoes_ativas, tema_preferido, bloqueio_ativo, ultimo_backup_em FROM perfil_usuario WHERE id = 1;`,
     );
     return {
       nome: linha?.nome ?? "",
@@ -50,6 +55,7 @@ export async function obterPerfil(): Promise<PerfilUsuario> {
           ? linha.tema_preferido
           : "sistema",
       bloqueioAtivo: linha?.bloqueio_ativo === 1,
+      ultimoBackupEm: linha?.ultimo_backup_em ?? null,
     };
   });
 }
@@ -63,8 +69,8 @@ export async function salvarPerfil(perfil: PerfilUsuario): Promise<void> {
   return executarNaFila(async () => {
     const db = await getDatabase();
     await db.runAsync(
-      `INSERT INTO perfil_usuario (id, nome, email, avatar_uri, notificacoes_ativas, tema_preferido, bloqueio_ativo)
-       VALUES (1, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO perfil_usuario (id, nome, email, avatar_uri, notificacoes_ativas, tema_preferido, bloqueio_ativo, ultimo_backup_em)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          nome = excluded.nome,
          email = excluded.email,
@@ -72,6 +78,7 @@ export async function salvarPerfil(perfil: PerfilUsuario): Promise<void> {
          notificacoes_ativas = excluded.notificacoes_ativas,
          tema_preferido = excluded.tema_preferido,
          bloqueio_ativo = excluded.bloqueio_ativo,
+         ultimo_backup_em = excluded.ultimo_backup_em,
          atualizado_em = datetime('now');`,
       [
         perfil.nome,
@@ -80,7 +87,42 @@ export async function salvarPerfil(perfil: PerfilUsuario): Promise<void> {
         perfil.notificacoesAtivas ? 1 : 0,
         perfil.temaPreferido,
         perfil.bloqueioAtivo ? 1 : 0,
-      ]
+        perfil.ultimoBackupEm,
+      ],
     );
+  });
+}
+
+export type EstatisticasUso = {
+  /** Transações registradas (uma transferência conta como UMA, não duas). */
+  transacoes: number;
+  /** Quando a primeira transação entrou no app; `null` sem nenhuma. */
+  desde: string | null;
+};
+
+/**
+ * Números rápidos do card de Perfil. `desde` usa criado_em (quando a
+ * linha entrou no app), não `data` — um extrato importado com meses de
+ * histórico não deve dizer "usando desde 2024".
+ */
+export async function obterEstatisticasUso(): Promise<EstatisticasUso> {
+  return executarNaFila(async () => {
+    const db = await getDatabase();
+    const linha = await db.getFirstAsync<{
+      avulsas: number | null;
+      transferencias: number | null;
+      desde: string | null;
+    }>(
+      `SELECT
+         SUM(CASE WHEN transferencia_id IS NULL THEN 1 ELSE 0 END) AS avulsas,
+         COUNT(DISTINCT transferencia_id) AS transferencias,
+         MIN(criado_em) AS desde
+       FROM transacoes
+       WHERE ${SQL_NAO_EXEMPLO};`,
+    );
+    return {
+      transacoes: (linha?.avulsas ?? 0) + (linha?.transferencias ?? 0),
+      desde: linha?.desde ?? null,
+    };
   });
 }

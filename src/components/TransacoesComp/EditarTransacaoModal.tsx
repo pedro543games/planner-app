@@ -1,17 +1,28 @@
 import { useThemeColors } from "@/theme/useThemeColors";
 import { moderateScale } from "@/utils/scale";
-import { Ionicons } from "@expo/vector-icons";
-import { View, Text, Pressable, TextInput } from "react-native";
+import { View, Text, Pressable } from "react-native";
 import { memo, useCallback, useEffect, useState } from "react";
-import { Transacao, CamposEditaveis, useTransacoes } from "@/context/TransacoesContext";
+import {
+  Transacao,
+  CamposEditaveis,
+  useTransacoes,
+} from "@/context/TransacoesContext";
 import { useMetas } from "@/context/MetasContext";
 import { useCompromissos } from "@/context/CompromissosContext";
-import { dataBRParaIso } from "@/utils/dateUtils";
+import { dataBRParaIso, dataHojeIso } from "@/utils/dateUtils";
 import { FormatToCurrency } from "@/utils/formatNumber";
 import { SeletorData } from "@/components/common/SeletorData";
 import { SeletorCategoria } from "@/components/common/SeletorCategoria";
 import { CategoriaId, obterCategoriaPorId } from "@/database/categorias";
-import { ModalCentralizado } from "@/components/common/ModalCentralizado";
+import {
+  AvisoFolha,
+  FolhaFormulario,
+  CampoTextoFolha,
+  GrupoLinhas,
+  LinhaCampo,
+  Segmentado,
+  ValorDestaque,
+} from "@/components/common/FolhaFormulario";
 import { VincularMetaModal } from "@/components/TransacoesComp/VincularMetaModal";
 import {
   obterVinculoDaTransacao,
@@ -38,10 +49,7 @@ function EditarTransacaoModalBase({
   onExcluir,
 }: Props) {
   const colors = useThemeColors();
-  const titleSize = moderateScale(17);
   const labelSize = moderateScale(11);
-  const inputTextSize = moderateScale(14);
-  const buttonTextSize = moderateScale(14);
 
   const { verificarImpactoNoVinculo } = useTransacoes();
   const { recarregar: recarregarMetas } = useMetas();
@@ -54,7 +62,8 @@ function EditarTransacaoModalBase({
 
   const [nome, setNome] = useState("");
   const [subtitulo, setSubtitulo] = useState("");
-  const [valorTexto, setValorTexto] = useState("");
+  // Em reais (o ValorDestaque cuida da digitação em centavos).
+  const [valorNumerico, setValorNumerico] = useState(0);
   const [tipo, setTipo] = useState<"entrada" | "saida">("saida");
   const [dataIso, setDataIso] = useState<string | null>(null);
   const [categoriaId, setCategoriaId] = useState<CategoriaId | null>(null);
@@ -83,24 +92,12 @@ function EditarTransacaoModalBase({
     if (!transacao) return;
     setNome(transacao.nome);
     setSubtitulo(transacao.subtitulo);
-    setValorTexto(String(Math.round(transacao.valor * 100)));
+    setValorNumerico(Math.round(transacao.valor * 100) / 100);
     setTipo(transacao.tipo);
     setDataIso(dataBRParaIso(transacao.data));
     setCategoriaId(transacao.categoriaId);
     carregarVinculo(transacao.id);
   }, [transacao, carregarVinculo]);
-
-  const handleValorChange = useCallback((texto: string) => {
-    setValorTexto(texto.replace(/[^0-9]/g, ""));
-  }, []);
-
-  const valorNumerico = valorTexto ? parseInt(valorTexto, 10) / 100 : 0;
-  const valorExibicao = valorTexto
-    ? valorNumerico.toLocaleString("pt-BR", {
-        style: "currency",
-        currency: "BRL",
-      })
-    : "R$ 0,00";
 
   const formularioValido =
     nome.trim().length > 0 && valorNumerico > 0 && dataIso !== null;
@@ -118,7 +115,11 @@ function EditarTransacaoModalBase({
     setSalvando(true);
     try {
       if (transferenciaId) {
-        await editarTransferencia(transferenciaId, { valor: valorNumerico, data: dataIso, nome: nome.trim() });
+        await editarTransferencia(transferenciaId, {
+          valor: valorNumerico,
+          data: dataIso,
+          nome: nome.trim(),
+        });
         onFechar();
         return;
       }
@@ -148,7 +149,21 @@ function EditarTransacaoModalBase({
     } finally {
       setSalvando(false);
     }
-  }, [transacao, dataIso, transferenciaId, editarTransferencia, categoriaId, nome, subtitulo, valorNumerico, tipo, onSalvar, onFechar, recarregarMetas, avisar]);
+  }, [
+    transacao,
+    dataIso,
+    transferenciaId,
+    editarTransferencia,
+    categoriaId,
+    nome,
+    subtitulo,
+    valorNumerico,
+    tipo,
+    onSalvar,
+    onFechar,
+    recarregarMetas,
+    avisar,
+  ]);
 
   const handleSalvar = useCallback(async () => {
     if (!transacao || !formularioValido || !dataIso || ocupado) return;
@@ -186,7 +201,18 @@ function EditarTransacaoModalBase({
     }
 
     await salvarDeFato();
-  }, [transacao, formularioValido, dataIso, ocupado, vinculo, tipo, verificarImpactoNoVinculo, salvarDeFato, recarregarMetas, confirmar]);
+  }, [
+    transacao,
+    formularioValido,
+    dataIso,
+    ocupado,
+    vinculo,
+    tipo,
+    verificarImpactoNoVinculo,
+    salvarDeFato,
+    recarregarMetas,
+    confirmar,
+  ]);
 
   const handleExcluir = useCallback(async () => {
     if (!transacao) return;
@@ -229,7 +255,17 @@ function EditarTransacaoModalBase({
     } finally {
       setExcluindo(false);
     }
-  }, [transacao, transferenciaId, excluirTransferencia, onExcluir, onFechar, recarregarMetas, recarregarCompromissos, confirmar, avisar]);
+  }, [
+    transacao,
+    transferenciaId,
+    excluirTransferencia,
+    onExcluir,
+    onFechar,
+    recarregarMetas,
+    recarregarCompromissos,
+    confirmar,
+    avisar,
+  ]);
 
   const handleAbrirVincular = useCallback(() => {
     setModalVincularAberto(true);
@@ -264,247 +300,179 @@ function EditarTransacaoModalBase({
       setVinculo(null);
       recarregarMetas();
     } catch {
-      await avisar({ titulo: "Não foi possível desvincular", mensagem: "Ocorreu um erro. Tente novamente." });
+      await avisar({
+        titulo: "Não foi possível desvincular",
+        mensagem: "Ocorreu um erro. Tente novamente.",
+      });
     } finally {
       setProcessandoVinculo(false);
     }
   }, [transacao, vinculo, recarregarMetas, confirmar, avisar]);
 
-  return (
-    <ModalCentralizado visivel={visivel} onFechar={onFechar} bloquearFechamentoExterno={ocupado}>
-      <View className="flex-row justify-between items-center mb-4">
-        <Text
-          style={{ fontSize: titleSize }}
-          className="text-main-text font-Inter-SemiBold"
-        >
-          Editar transação
-        </Text>
-        <Pressable
-          onPress={onFechar}
-          hitSlop={10}
-          disabled={ocupado}
-          accessibilityRole="button"
-          accessibilityLabel="Fechar"
-        >
-          <Ionicons name="close" color={colors["second-text"]} size={22} />
-        </Pressable>
-      </View>
+  const iconeMeta = vinculo ? obterIconeMeta(vinculo.metaIcone) : null;
 
+  return (
+    <FolhaFormulario
+      visivel={visivel}
+      onFechar={onFechar}
+      titulo={transferenciaId ? "Editar transferência" : "Editar transação"}
+      ocupado={ocupado}
+      onExcluir={handleExcluir}
+      rotuloExcluir={
+        transferenciaId ? "Excluir transferência" : "Excluir transação"
+      }
+      textoSalvar={
+        excluindo
+          ? "Excluindo..."
+          : salvando
+            ? "Salvando..."
+            : "Salvar alterações"
+      }
+      onSalvar={handleSalvar}
+      salvarDesabilitado={!formularioValido}
+    >
       {transferenciaId && (
-        <InfoTransferencia transferenciaId={transferenciaId} desabilitado={ocupado} onDesfeita={onFechar} />
+        <View className="mb-3">
+          <InfoTransferencia
+            transferenciaId={transferenciaId}
+            desabilitado={ocupado}
+            onDesfeita={onFechar}
+          />
+        </View>
       )}
 
-      <Text
-        style={{ fontSize: labelSize }}
-        className="text-second-text mb-1.5"
-      >
-        Nome
-      </Text>
-      <TextInput
+      {/* TIPO — não se aplica a transferência (cada ponta tem o seu) */}
+      {!transferenciaId && (
+        <Segmentado
+          opcoes={[
+            {
+              valor: "saida",
+              rotulo: "Saída",
+              cor: colors["error-color"],
+              icone: "arrow-down",
+            },
+            {
+              valor: "entrada",
+              rotulo: "Entrada",
+              cor: colors["sucess-color"],
+              icone: "arrow-up",
+            },
+          ]}
+          valor={tipo}
+          onChange={setTipo}
+          desabilitado={ocupado}
+        />
+      )}
+
+      <ValorDestaque
+        rotulo="Valor"
+        valor={valorNumerico}
+        onChange={setValorNumerico}
+        cor={
+          transferenciaId
+            ? undefined
+            : tipo === "saida"
+              ? colors["error-color"]
+              : colors["sucess-color"]
+        }
+        desabilitado={ocupado}
+      />
+
+      <CampoTextoFolha
         value={nome}
         onChangeText={setNome}
-        style={{ fontSize: inputTextSize, color: colors["main-text"] }}
-        className="bg-input-background border border-input-border rounded-xl px-3 py-3 mb-4"
+        placeholder="Nome"
         editable={!ocupado}
         accessibilityLabel="Nome da transação"
       />
-
-      <Text
-        style={{ fontSize: labelSize }}
-        className="text-second-text mb-1.5"
-      >
-        Valor
-      </Text>
-      <TextInput
-        value={valorExibicao}
-        onChangeText={handleValorChange}
-        keyboardType="numeric"
-        style={{ fontSize: inputTextSize, color: colors["main-text"] }}
-        className="bg-input-background border border-input-border rounded-xl px-3 py-3 mb-4"
-        editable={!ocupado}
-        accessibilityLabel="Valor da transação"
-      />
-
-      <View className="mb-4">
-        <SeletorData
-          label="Data"
-          valorIso={dataIso}
-          onChange={setDataIso}
-        />
-      </View>
-
       {!transferenciaId && (
-        <>
-      <Text
-        style={{ fontSize: labelSize }}
-        className="text-second-text mb-1.5"
-      >
-        Detalhe (opcional)
-      </Text>
-      <TextInput
-        value={subtitulo}
-        onChangeText={setSubtitulo}
-        placeholder="Ex.: Descrição extra vinda do banco"
-        placeholderTextColor={colors["desactived-text"]}
-        style={{ fontSize: inputTextSize, color: colors["main-text"] }}
-        className="bg-input-background border border-input-border rounded-xl px-3 py-3 mb-4"
-        editable={!ocupado}
-        accessibilityLabel="Detalhe adicional da transação"
-      />
+        <View className="mt-2">
+          <CampoTextoFolha
+            value={subtitulo}
+            onChangeText={setSubtitulo}
+            placeholder="Detalhe (opcional)"
+            editable={!ocupado}
+            accessibilityLabel="Detalhe adicional da transação"
+          />
+        </View>
+      )}
 
-      <View className="mb-4">
-        <SeletorCategoria categoriaSelecionada={categoriaId} onSelecionar={setCategoriaId} />
+      <View className="mt-3">
+        <GrupoLinhas>
+          {!transferenciaId && (
+            <SeletorCategoria
+              variante="linha"
+              categoriaSelecionada={categoriaId}
+              onSelecionar={setCategoriaId}
+              desabilitado={ocupado}
+            />
+          )}
+          <SeletorData
+            marcarDias="transacoes"
+            variante="linha"
+            atalhos
+            label="Data"
+            valorIso={dataIso}
+            onChange={setDataIso}
+            ultima={!!transferenciaId}
+          />
+          {/* VÍNCULO COM META — sempre manual, nunca sugerido automaticamente. */}
+          {!transferenciaId && (
+            <LinhaCampo
+              icone={iconeMeta?.nome ?? "flag-outline"}
+              cor={iconeMeta?.cor ?? colors["active-icon"]}
+              rotulo="Meta"
+              valor={
+                carregandoVinculo
+                  ? "Carregando..."
+                  : (vinculo?.metaNome ?? null)
+              }
+              valorVazio="Vincular"
+              onPress={carregandoVinculo ? undefined : handleAbrirVincular}
+              desabilitado={ocupado}
+              ultima
+            />
+          )}
+        </GrupoLinhas>
       </View>
 
-      <Text
-        style={{ fontSize: labelSize }}
-        className="text-second-text mb-1.5"
-      >
-        Tipo
-      </Text>
-      <View className="flex-row gap-2 mb-4">
-        <Pressable
-          onPress={() => setTipo("entrada")}
-          disabled={ocupado}
-          className={`flex-1 py-2.5 rounded-xl items-center border ${tipo === "entrada" ? "bg-sucess-color/15 border-sucess-color" : "border-input-border"}`}
-          accessibilityRole="radio"
-          accessibilityState={{ checked: tipo === "entrada" }}
-        >
-          <Text
-            style={{ fontSize: inputTextSize }}
-            className={
-              tipo === "entrada"
-                ? "text-sucess-color font-Inter-Medium"
-                : "text-second-text"
-            }
-          >
-            Entrada
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => setTipo("saida")}
-          disabled={ocupado}
-          className={`flex-1 py-2.5 rounded-xl items-center border ${tipo === "saida" ? "bg-error-color/15 border-error-color" : "border-input-border"}`}
-          accessibilityRole="radio"
-          accessibilityState={{ checked: tipo === "saida" }}
-        >
-          <Text
-            style={{ fontSize: inputTextSize }}
-            className={
-              tipo === "saida"
-                ? "text-error-color font-Inter-Medium"
-                : "text-second-text"
-            }
-          >
-            Saída
-          </Text>
-        </Pressable>
-      </View>
+      {/* Data depois de hoje: provável erro de toque — avisa, não bloqueia. */}
+      {dataIso !== null && dataIso > dataHojeIso() && (
+        <View className="mt-2">
+          <AvisoFolha icone="alert-circle-outline">
+            Data no futuro — confira antes de salvar.
+          </AvisoFolha>
+        </View>
+      )}
 
-      {/* VÍNCULO COM META — sempre manual, nunca sugerido automaticamente. */}
-      <Text style={{ fontSize: labelSize }} className="text-second-text mb-1.5">
-        Meta
-      </Text>
-      {carregandoVinculo ? (
-        <View className="bg-input-background border border-input-border rounded-xl px-3 py-3 mb-5">
-          <Text style={{ fontSize: inputTextSize }} className="text-desactived-text">
-            Carregando...
+      {/* Detalhe do vínculo + desvincular (só quando há vínculo) */}
+      {!transferenciaId && vinculo && !carregandoVinculo && (
+        <View className="flex-row items-center justify-between mt-2 px-1">
+          <Text
+            style={{ fontSize: labelSize }}
+            className="text-desactived-text"
+          >
+            {vinculo.valorVinculado >= 0 ? "+ " : "- "}
+            {FormatToCurrency(Math.abs(vinculo.valorVinculado))} vinculado à
+            meta
           </Text>
-        </View>
-      ) : vinculo ? (
-        <View className="bg-input-background border border-input-border rounded-xl p-3 mb-5">
-          <View className="flex-row items-center gap-3 mb-3">
-            <View
-              style={{ backgroundColor: `${obterIconeMeta(vinculo.metaIcone).cor}22` }}
-              className="w-10 h-10 rounded-full items-center justify-center"
+          <Pressable
+            onPress={handleDesvincular}
+            disabled={ocupado}
+            hitSlop={8}
+            className="active:opacity-60"
+            accessibilityRole="button"
+            accessibilityLabel="Desvincular meta"
+          >
+            <Text
+              style={{ fontSize: labelSize }}
+              className="text-error-color font-Inter-Medium"
             >
-              <Ionicons name={obterIconeMeta(vinculo.metaIcone).nome} color={obterIconeMeta(vinculo.metaIcone).cor} size={18} />
-            </View>
-            <View className="flex-1">
-              <Text style={{ fontSize: inputTextSize }} className="text-main-text font-Inter-Medium" numberOfLines={1}>
-                🎯 {vinculo.metaNome}
-              </Text>
-              <Text style={{ fontSize: labelSize }} className="text-desactived-text">
-                {vinculo.valorVinculado >= 0 ? "+ " : "- "}
-                {FormatToCurrency(Math.abs(vinculo.valorVinculado))} vinculado
-              </Text>
-            </View>
-          </View>
-          <View className="flex-row gap-2">
-            <Pressable
-              onPress={handleAbrirVincular}
-              disabled={ocupado}
-              className="flex-1 py-2 rounded-lg items-center border border-input-border active:opacity-70"
-              accessibilityRole="button"
-              accessibilityLabel="Alterar meta"
-            >
-              <Text style={{ fontSize: labelSize }} className="text-active-icon font-Inter-Medium">
-                Alterar meta
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={handleDesvincular}
-              disabled={ocupado}
-              className="flex-1 py-2 rounded-lg items-center border border-input-border active:opacity-70"
-              accessibilityRole="button"
-              accessibilityLabel="Desvincular meta"
-            >
-              <Text style={{ fontSize: labelSize }} className="text-error-color font-Inter-Medium">
-                Desvincular
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      ) : (
-        <Pressable
-          onPress={handleAbrirVincular}
-          disabled={ocupado}
-          className="flex-row items-center justify-between bg-input-background border border-dashed border-input-border rounded-xl px-3 py-3 mb-5 active:opacity-70"
-          accessibilityRole="button"
-          accessibilityLabel="Vincular à meta"
-        >
-          <View className="flex-row items-center gap-2">
-            <Ionicons name="flag-outline" color={colors["active-icon"]} size={16} />
-            <Text style={{ fontSize: inputTextSize }} className="text-active-icon font-Inter-Medium">
-              Vincular à meta
+              Desvincular
             </Text>
-          </View>
-          <Ionicons name="chevron-forward" color={colors["active-icon"]} size={16} />
-        </Pressable>
+          </Pressable>
+        </View>
       )}
-
-        </>
-      )}
-
-      <Pressable
-        onPress={handleSalvar}
-        disabled={!formularioValido || ocupado}
-        className={`w-full py-3.5 rounded-xl items-center justify-center mb-2.5 ${formularioValido && !ocupado ? "bg-active-icon active:opacity-80" : "bg-active-icon/30"}`}
-        accessibilityRole="button"
-        accessibilityLabel="Salvar alterações"
-      >
-        <Text
-          style={{ fontSize: buttonTextSize }}
-          className="text-white font-Inter-SemiBold"
-        >
-          {salvando ? "Salvando..." : "Salvar"}
-        </Text>
-      </Pressable>
-
-      <Pressable
-        onPress={handleExcluir}
-        disabled={ocupado}
-        className="w-full py-3 rounded-xl items-center justify-center active:opacity-70"
-        accessibilityRole="button"
-        accessibilityLabel="Excluir transação"
-      >
-        <Text
-          style={{ fontSize: buttonTextSize }}
-          className="text-error-color font-Inter-Medium"
-        >
-          {excluindo ? "Excluindo..." : transferenciaId ? "Excluir transferência" : "Excluir transação"}
-        </Text>
-      </Pressable>
 
       {transacao && (
         <VincularMetaModal
@@ -517,7 +485,7 @@ function EditarTransacaoModalBase({
           onVinculado={handleVinculado}
         />
       )}
-    </ModalCentralizado>
+    </FolhaFormulario>
   );
 }
 

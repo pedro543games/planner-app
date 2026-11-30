@@ -5,29 +5,97 @@ import { View, Text, Pressable } from "react-native";
 import { memo, useState } from "react";
 import { DICAS_ORCAMENTO, DicaOrcamento } from "@/database/orcamentoDicas";
 
-// Quantas dicas aparecem antes de tocar em "Ver todas".
-const DICAS_VISIVEIS_INICIAL = 1;
+type Props = {
+  /** Categorias acima do limite no mês exibido. */
+  categoriasEstouradas: string[];
+  temRecorrencias: boolean;
+  temLimites: boolean;
+  onAbrirRecorrencias: () => void;
+  onNovoLimite: () => void;
+};
 
-const ItemDica = memo(function ItemDica({ dica, isLast }: { dica: DicaOrcamento; isLast: boolean }) {
-  const tituloSize = moderateScale(13);
-  const subtituloSize = moderateScale(11);
+type DicaDoMomento = {
+  icone: keyof typeof Ionicons.glyphMap;
+  tom: "alerta" | "acao";
+  texto: string;
+  acao?: { rotulo: string; onPress: () => void };
+};
 
-  // Conteúdo estático (educação financeira) — não navega para lugar
-  // nenhum, então nada de Pressable nem chevron.
+/**
+ * Escolhe UMA dica pela situação do mês, com regras simples sobre os
+ * dados que a aba já tem (não analisa histórico de vários meses):
+ *  1. categoria acima do limite → revisar o limite/gastos;
+ *  2. sem recorrências → cadastrar (sem elas não há previsão);
+ *  3. sem limites → definir o primeiro.
+ * Sem nenhuma dessas, cai na primeira dica fixa de educação financeira.
+ */
+function escolherDica(p: Props): DicaDoMomento | null {
+  if (p.categoriasEstouradas.length > 0) {
+    const alvo =
+      p.categoriasEstouradas.length === 1
+        ? `${p.categoriasEstouradas[0]} passou do limite`
+        : `${p.categoriasEstouradas.length} categorias passaram do limite`;
+    return {
+      icone: "alert-circle-outline",
+      tom: "alerta",
+      texto: `${alvo} este mês. Vale rever os gastos ou ajustar o limite para algo que caiba na sua realidade.`,
+    };
+  }
+  if (!p.temRecorrencias) {
+    return {
+      icone: "repeat-outline",
+      tom: "acao",
+      texto:
+        "Cadastre salário, aluguel e contas fixas como recorrências: é com elas que o Unify prevê o seu mês.",
+      acao: {
+        rotulo: "Cadastrar recorrências",
+        onPress: p.onAbrirRecorrencias,
+      },
+    };
+  }
+  if (!p.temLimites) {
+    return {
+      icone: "speedometer-outline",
+      tom: "acao",
+      texto:
+        "Defina um limite para a categoria em que você mais gasta. Começar por uma já ajuda a enxergar o mês.",
+      acao: { rotulo: "Definir limite", onPress: p.onNovoLimite },
+    };
+  }
+  return null;
+}
+
+const ItemDica = memo(function ItemDica({
+  dica,
+  isLast,
+}: {
+  dica: DicaOrcamento;
+  isLast: boolean;
+}) {
   return (
     <View
-      className={`flex-row gap-3 py-3 ${isLast ? "" : "border-b border-lines-divisions"}`}
+      className={`flex-row gap-3 py-3 ${isLast ? "" : "border-b border-lines-divisions-30"}`}
       accessibilityLabel={`${dica.titulo}. ${dica.subtitulo}`}
     >
-      <View style={{ backgroundColor: `${dica.corIcone}22` }} className="w-10 h-10 rounded-full items-center justify-center flex-shrink-0">
-        <Ionicons name={dica.icone} color={dica.corIcone} size={18} />
+      <View
+        style={{ backgroundColor: `${dica.corIcone}22` }}
+        className="w-9 h-9 rounded-full items-center justify-center flex-shrink-0"
+      >
+        <Ionicons name={dica.icone} color={dica.corIcone} size={16} />
       </View>
-
       <View className="flex-1">
-        <Text style={{ fontSize: tituloSize }} className="text-main-text font-Inter-Medium" numberOfLines={2}>
+        <Text
+          style={{ fontSize: moderateScale(13) }}
+          className="text-main-text font-Inter-Medium"
+          numberOfLines={2}
+        >
           {dica.titulo}
         </Text>
-        <Text style={{ fontSize: subtituloSize }} className="text-desactived-text mt-0.5" numberOfLines={4}>
+        <Text
+          style={{ fontSize: moderateScale(11) }}
+          className="text-desactived-text mt-0.5"
+          numberOfLines={4}
+        >
           {dica.subtitulo}
         </Text>
       </View>
@@ -35,52 +103,90 @@ const ItemDica = memo(function ItemDica({ dica, isLast }: { dica: DicaOrcamento;
   );
 });
 
-function DicasOrcamentoBase() {
+/**
+ * Bloco de dica do Orçamento: uma dica "do momento" em destaque e, em
+ * "Mais dicas", a lista fixa de educação financeira (DICAS_ORCAMENTO).
+ */
+function DicasOrcamentoBase(props: Props) {
   const colors = useThemeColors();
-  const cardTitleSize = moderateScale(15);
-  const actionTextSize = moderateScale(12);
-  const emptyTextSize = moderateScale(12);
-
   const [expandido, setExpandido] = useState(false);
 
-  const temMaisQueOInicial = DICAS_ORCAMENTO.length > DICAS_VISIVEIS_INICIAL;
-  const dicasExibidas = expandido
-    ? DICAS_ORCAMENTO
-    : DICAS_ORCAMENTO.slice(0, DICAS_VISIVEIS_INICIAL);
+  const dica = escolherDica(props);
+  // Sem dica do momento, a primeira fixa vira o destaque (e sai da lista).
+  const fixasNaLista = dica ? DICAS_ORCAMENTO : DICAS_ORCAMENTO.slice(1);
+  const cor =
+    dica?.tom === "alerta" ? colors["warn-color"] : colors["active-icon"];
 
   return (
     <View className="bg-card-background border border-lines-divisions rounded-xl p-4">
-      <View className="flex-row justify-between items-center mb-1">
-        <View className="flex-row items-center gap-2 flex-1 pr-2">
-          <Ionicons name="bulb-outline" color={colors["active-icon"]} size={16} />
-          <Text style={{ fontSize: cardTitleSize }} className="text-main-text font-Inter-Medium" numberOfLines={1}>
-            Dicas para um bom orçamento
-          </Text>
-        </View>
-        {temMaisQueOInicial && (
-          <Pressable
-            onPress={() => setExpandido((atual) => !atual)}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={expandido ? "Mostrar menos dicas" : "Ver todas as dicas"}
+      {dica ? (
+        <View className="flex-row gap-3">
+          <View
+            style={{ backgroundColor: `${cor}22` }}
+            className="w-9 h-9 rounded-full items-center justify-center flex-shrink-0"
           >
-            <Text style={{ fontSize: actionTextSize }} className="text-active-icon font-Inter-Medium">
-              {expandido ? "Ver menos" : "Ver todas"}
+            <Ionicons name={dica.icone} color={cor} size={17} />
+          </View>
+          <View className="flex-1">
+            <Text
+              style={{ fontSize: moderateScale(12.5) }}
+              className="text-main-text"
+            >
+              {dica.texto}
             </Text>
-          </Pressable>
-        )}
-      </View>
-
-      {DICAS_ORCAMENTO.length === 0 ? (
-        <View className="items-center py-6">
-          <Text style={{ fontSize: emptyTextSize }} className="text-desactived-text text-center">
-            Nenhuma dica disponível no momento.
-          </Text>
+            {dica.acao && (
+              <Pressable
+                onPress={dica.acao.onPress}
+                hitSlop={8}
+                className="mt-1.5 self-start"
+                accessibilityRole="button"
+              >
+                <Text
+                  style={{ fontSize: moderateScale(12) }}
+                  className="text-active-icon font-Inter-Medium"
+                >
+                  {dica.acao.rotulo}
+                </Text>
+              </Pressable>
+            )}
+          </View>
         </View>
       ) : (
-        dicasExibidas.map((dica, index) => (
-          <ItemDica key={dica.id} dica={dica} isLast={index === dicasExibidas.length - 1} />
-        ))
+        DICAS_ORCAMENTO[0] && <ItemDica dica={DICAS_ORCAMENTO[0]} isLast />
+      )}
+
+      {fixasNaLista.length > 0 && (
+        <>
+          {expandido && (
+            <View className="mt-2 border-t border-lines-divisions-30">
+              {fixasNaLista.map((d, i) => (
+                <ItemDica
+                  key={d.id}
+                  dica={d}
+                  isLast={i === fixasNaLista.length - 1}
+                />
+              ))}
+            </View>
+          )}
+          <Pressable
+            onPress={() => setExpandido((v) => !v)}
+            hitSlop={8}
+            className="flex-row items-center gap-1 mt-2.5 self-start"
+            accessibilityRole="button"
+          >
+            <Ionicons
+              name="bulb-outline"
+              color={colors["active-icon"]}
+              size={13}
+            />
+            <Text
+              style={{ fontSize: moderateScale(12) }}
+              className="text-active-icon font-Inter-Medium"
+            >
+              {expandido ? "Menos dicas" : "Mais dicas"}
+            </Text>
+          </Pressable>
+        </>
       )}
     </View>
   );

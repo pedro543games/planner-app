@@ -1,5 +1,6 @@
 import { memo, useCallback, useState } from "react";
-import { View, Text, Pressable, ActivityIndicator } from "react-native";
+import { View, Text, Pressable } from "react-native";
+import { Carregando } from "@/components/common/Carregando";
 import { Ionicons } from "@expo/vector-icons";
 import { moderateScale } from "@/utils/scale";
 import { useThemeColors } from "@/theme/useThemeColors";
@@ -49,7 +50,7 @@ function ExportarModalBase({ visivel, onFechar, filtros, quantidade }: Props) {
     >
       <View style={{ backgroundColor: `${colors["active-icon"]}22` }} className="w-10 h-10 rounded-lg items-center justify-center">
         {gerando === formato ? (
-          <ActivityIndicator color={colors["active-icon"]} />
+          <Carregando />
         ) : (
           <Ionicons name={icone} size={20} color={colors["active-icon"]} />
         )}

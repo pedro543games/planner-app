@@ -1,5 +1,5 @@
 import { View, Modal, Animated, Easing, Pressable, ScrollView } from "react-native";
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useState } from "react";
 
 type Props = {
   visivel: boolean;
@@ -45,18 +45,29 @@ export function ModalCentralizado({
   cardElevado = false,
 }: Props) {
   const [montado, setMontado] = useState(visivel);
-  const progresso = useRef(new Animated.Value(0)).current;
+  const progresso = useState(() => new Animated.Value(0))[0];
+
+  // Entrada só quando o Modal já está na tela (onShow): iniciada junto
+  // do setMontado(true), a animação corria antes de o card existir e ele
+  // aparecia sem o fade/scale.
+  const animarEntrada = useCallback(() => {
+    Animated.timing(progresso, {
+      toValue: 1,
+      duration: 200,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [progresso]);
 
   useEffect(() => {
     if (visivel) {
-      setMontado(true);
-      progresso.setValue(0);
-      Animated.timing(progresso, {
-        toValue: 1,
-        duration: 200,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
+      if (montado) {
+        // Reaberto enquanto ainda fechava: o onShow não dispara de novo.
+        animarEntrada();
+      } else {
+        progresso.setValue(0);
+        setMontado(true);
+      }
     } else {
       Animated.timing(progresso, {
         toValue: 0,
@@ -67,7 +78,10 @@ export function ModalCentralizado({
         if (finished) setMontado(false);
       });
     }
-  }, [visivel, progresso]);
+    // `montado` fica de fora de propósito: só a mudança de `visivel`
+    // deve disparar abrir/fechar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visivel, progresso, animarEntrada]);
 
   const escala = progresso.interpolate({
     inputRange: [0, 1],
@@ -79,6 +93,7 @@ export function ModalCentralizado({
       visible={montado}
       transparent
       animationType="none"
+      onShow={animarEntrada}
       onRequestClose={onFechar}
       // Sem isto, o container do Modal do Android não cobre a área da
       // status bar / navigation bar e sobra uma faixa branca (fundo

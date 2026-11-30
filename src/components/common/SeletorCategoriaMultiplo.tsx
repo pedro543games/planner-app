@@ -55,7 +55,7 @@ function SeletorCategoriaMultiploBase({ categoriasSelecionadas, onAlternar, onLi
           // Sem destaque roxo por ter categoria filtrada — o rótulo já
           // muda ("3 categorias" etc.). Trigger só reage ao menu aberto.
           className={`px-3 py-1.5 rounded-lg border flex-row items-center gap-1 ${
-            aberto ? "border-active-icon" : "border-lines-divisions bg-input-background/50"
+            aberto ? "border-active-icon" : "border-lines-divisions bg-input-background-50"
           }`}
           accessibilityRole="button"
           accessibilityLabel={`Filtrar por categoria. ${rotulo}`}
@@ -84,7 +84,7 @@ function SeletorCategoriaMultiploBase({ categoriasSelecionadas, onAlternar, onLi
                   // dropdown. Fechar só via "Aplicar" ou tocando fora.
                   onPress={() => onAlternar(item.id)}
                   className={`flex-row items-center gap-3 px-4 py-3 active:opacity-70 ${
-                    index < itens.length - 1 ? "border-b border-lines-divisions/60" : ""
+                    index < itens.length - 1 ? "border-b border-lines-divisions-60" : ""
                   }`}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: selecionado }}
@@ -116,7 +116,7 @@ function SeletorCategoriaMultiploBase({ categoriasSelecionadas, onAlternar, onLi
           </ScrollView>
 
           {/* Rodapé de ação — Limpar (só com seleção) + Aplicar */}
-          <View className="flex-row items-center justify-between gap-2 px-4 pt-2 pb-1 border-t border-lines-divisions/60">
+          <View className="flex-row items-center justify-between gap-2 px-4 pt-2 pb-1 border-t border-lines-divisions-60">
             {temSelecao ? (
               <Pressable
                 onPress={onLimpar}

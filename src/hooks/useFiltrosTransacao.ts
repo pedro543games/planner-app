@@ -205,8 +205,20 @@ export function useFiltrosTransacao(opcoes: OpcoesHook = {}) {
     filtros.periodoPreset !== "tudo" ||
     textoBuscaNormalizado.length > 0;
 
+  // Volta os filtros para um estado de partida explícito. Usado quando
+  // a tela já está montada (abas do footer ficam vivas) e alguém navega
+  // até ela pedindo um recorte — ex.: "Revisar agora" da importação
+  // abre Transações em "sem categoria", todo o período.
+  const redefinirFiltros = useCallback(
+    (preset: PeriodoPreset, categorias: (CategoriaId | null)[] = []) => {
+      setFiltros(montarEstadoInicial(preset, categorias));
+    },
+    []
+  );
+
   return {
     filtros,
+    redefinirFiltros,
     alternarBanco,
     limparFiltroBanco,
     alternarCategoria,

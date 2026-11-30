@@ -37,10 +37,13 @@ export const CampoMoeda = memo(function CampoMoeda({
       const digitos = texto.replace(/[^0-9]/g, "");
       onChange(digitos ? parseInt(digitos, 10) / 100 : 0);
     },
-    [onChange]
+    [onChange],
   );
 
-  const exibicao = valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const exibicao = valor.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
 
   return (
     <View className="flex-1">
@@ -51,7 +54,10 @@ export const CampoMoeda = memo(function CampoMoeda({
         value={exibicao}
         onChangeText={handleChange}
         keyboardType="numeric"
-        style={{ fontSize: inputTextSize, color: destaque ? colors["active-icon"] : colors["main-text"] }}
+        style={{
+          fontSize: inputTextSize,
+          color: destaque ? colors["active-icon"] : colors["main-text"],
+        }}
         className="bg-input-background border border-input-border rounded-xl px-3 py-3"
         accessibilityLabel={label}
       />
@@ -72,7 +78,10 @@ export const CampoMoedaSomenteLeitura = memo(function CampoMoedaSomenteLeitura({
   valor: number;
   destaque?: boolean;
 }) {
-  const exibicao = valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const exibicao = valor.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
   return (
     <View className="flex-1">
       <Text style={{ fontSize: labelSize }} className="text-second-text mb-1.5">
@@ -81,7 +90,9 @@ export const CampoMoedaSomenteLeitura = memo(function CampoMoedaSomenteLeitura({
       <View className="bg-input-background border border-input-border rounded-xl px-3 py-3">
         <Text
           style={{ fontSize: inputTextSize }}
-          className={destaque ? "text-active-icon font-Inter-Medium" : "text-main-text"}
+          className={
+            destaque ? "text-active-icon font-Inter-Medium" : "text-main-text"
+          }
         >
           {exibicao}
         </Text>
@@ -114,7 +125,7 @@ export const CampoNumero = memo(function CampoNumero({
       const n = parseFloat(limpo);
       onChange(Number.isFinite(n) ? n : 0);
     },
-    [onChange]
+    [onChange],
   );
 
   return (
@@ -127,11 +138,19 @@ export const CampoNumero = memo(function CampoNumero({
           value={decimais > 0 ? String(valor) : String(Math.round(valor))}
           onChangeText={handleChange}
           keyboardType="numeric"
-          style={{ fontSize: inputTextSize, color: colors["main-text"], flex: 1, padding: 0 }}
+          style={{
+            fontSize: inputTextSize,
+            color: colors["main-text"],
+            flex: 1,
+            padding: 0,
+          }}
           accessibilityLabel={label}
         />
         {sufixo && (
-          <Text style={{ fontSize: labelSize }} className="text-desactived-text ml-2">
+          <Text
+            style={{ fontSize: labelSize }}
+            className="text-desactived-text ml-2"
+          >
             {sufixo}
           </Text>
         )}
@@ -149,123 +168,314 @@ export const CampoNumero = memo(function CampoNumero({
 
 type ModoEntrada = "valor" | "percentual";
 
-export const CampoEntradaFinanciamento = memo(function CampoEntradaFinanciamento({
-  label,
-  valorBem,
-  entrada,
-  onChange,
-}: {
-  label: string;
-  valorBem: number;
-  entrada: number; // sempre em R$
-  onChange: (entradaEmReais: number) => void;
-}) {
-  const colors = useThemeColors();
-  const [modo, setModo] = useState<ModoEntrada>("valor");
+export const CampoEntradaFinanciamento = memo(
+  function CampoEntradaFinanciamento({
+    label,
+    valorBem,
+    entrada,
+    onChange,
+  }: {
+    label: string;
+    valorBem: number;
+    entrada: number; // sempre em R$
+    onChange: (entradaEmReais: number) => void;
+  }) {
+    const colors = useThemeColors();
+    const [modo, setModo] = useState<ModoEntrada>("valor");
 
-  // Rascunho só para o modo percentual — digitar "1", "12," etc. sem
-  // arredondar no meio. No modo valor, CampoMoeda já lida bem com isso
-  // pela máscara de centavos.
-  const [rascunhoPct, setRascunhoPct] = useState<string | null>(null);
+    // Rascunho só para o modo percentual — digitar "1", "12," etc. sem
+    // arredondar no meio. No modo valor, CampoMoeda já lida bem com isso
+    // pela máscara de centavos.
+    const [rascunhoPct, setRascunhoPct] = useState<string | null>(null);
 
-  const pctAtual = valorBem > 0 ? (entrada / valorBem) * 100 : 0;
+    const pctAtual = valorBem > 0 ? (entrada / valorBem) * 100 : 0;
 
-  const handleValorChange = useCallback(
-    (texto: string) => {
-      const digitos = texto.replace(/[^0-9]/g, "");
-      onChange(digitos ? parseInt(digitos, 10) / 100 : 0);
-    },
-    [onChange]
-  );
+    const handleValorChange = useCallback(
+      (texto: string) => {
+        const digitos = texto.replace(/[^0-9]/g, "");
+        onChange(digitos ? parseInt(digitos, 10) / 100 : 0);
+      },
+      [onChange],
+    );
 
-  const handlePctChange = useCallback((texto: string) => {
-    setRascunhoPct(texto.replace(/[^0-9.,]/g, ""));
-  }, []);
+    const handlePctChange = useCallback((texto: string) => {
+      setRascunhoPct(texto.replace(/[^0-9.,]/g, ""));
+    }, []);
 
-  const consolidarPct = useCallback(() => {
-    if (rascunhoPct === null) return;
-    const n = parseFloat(rascunhoPct.replace(",", "."));
-    if (Number.isFinite(n)) {
-      const pctLimitado = Math.min(Math.max(n, 0), 100);
-      onChange((pctLimitado / 100) * valorBem);
-    }
-    setRascunhoPct(null);
-  }, [rascunhoPct, onChange, valorBem]);
+    const consolidarPct = useCallback(() => {
+      if (rascunhoPct === null) return;
+      const n = parseFloat(rascunhoPct.replace(",", "."));
+      if (Number.isFinite(n)) {
+        const pctLimitado = Math.min(Math.max(n, 0), 100);
+        onChange((pctLimitado / 100) * valorBem);
+      }
+      setRascunhoPct(null);
+    }, [rascunhoPct, onChange, valorBem]);
 
-  const exibicaoValor = entrada.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  const exibicaoPct =
-    rascunhoPct !== null ? rascunhoPct : pctAtual.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+    const exibicaoValor = entrada.toLocaleString("pt-BR", {
+      style: "currency",
+      currency: "BRL",
+    });
+    const exibicaoPct =
+      rascunhoPct !== null
+        ? rascunhoPct
+        : pctAtual.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 
-  return (
-    <View className="flex-1">
-      {/* Label simples, igual aos outros campos — o alternador R$/% mora
+    return (
+      <View className="flex-1">
+        {/* Label simples, igual aos outros campos — o alternador R$/% mora
           DENTRO do input, à direita (como o sufixo "meses" do
           CampoNumero), então a linha do label não muda de altura e o
           input alinha com o campo vizinho. */}
+        <Text
+          style={{ fontSize: labelSize }}
+          className="text-second-text mb-1.5"
+        >
+          {label}
+        </Text>
+
+        <View className="bg-input-background border border-input-border rounded-xl pl-3 pr-1.5 py-1.5 flex-row items-center">
+          {modo === "valor" ? (
+            <TextInput
+              value={exibicaoValor}
+              onChangeText={handleValorChange}
+              keyboardType="numeric"
+              style={{
+                fontSize: inputTextSize,
+                color: colors["main-text"],
+                flex: 1,
+                padding: 0,
+                paddingVertical: 6,
+              }}
+              accessibilityLabel={`${label} em reais`}
+            />
+          ) : (
+            <TextInput
+              value={exibicaoPct}
+              onChangeText={handlePctChange}
+              onFocus={() =>
+                setRascunhoPct(
+                  pctAtual
+                    .toLocaleString("pt-BR", { maximumFractionDigits: 1 })
+                    .replace(".", ","),
+                )
+              }
+              onBlur={consolidarPct}
+              onSubmitEditing={consolidarPct}
+              keyboardType="numeric"
+              style={{
+                fontSize: inputTextSize,
+                color: colors["main-text"],
+                flex: 1,
+                padding: 0,
+                paddingVertical: 6,
+              }}
+              accessibilityLabel={`${label} em porcentagem`}
+            />
+          )}
+
+          {/* Alternador R$ / % — segmentado, dentro do campo */}
+          <View className="flex-row bg-main-background rounded-lg overflow-hidden ml-2">
+            {(["valor", "percentual"] as ModoEntrada[]).map((m) => {
+              const ativo = modo === m;
+              return (
+                <Pressable
+                  key={m}
+                  onPress={() => {
+                    setRascunhoPct(null);
+                    setModo(m);
+                  }}
+                  className={`px-2.5 py-1 ${ativo ? "bg-active-icon" : ""}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: ativo }}
+                  accessibilityLabel={
+                    m === "valor"
+                      ? "Entrada em reais"
+                      : "Entrada em porcentagem do valor do bem"
+                  }
+                >
+                  <Text
+                    style={{ fontSize: labelSize }}
+                    className={
+                      ativo
+                        ? "text-white font-Inter-SemiBold"
+                        : "text-second-text font-Inter-Medium"
+                    }
+                  >
+                    {m === "valor" ? "R$" : "%"}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Linha auxiliar: mostra o "outro" formato, para o usuário ver a
+          equivalência sem trocar o modo. */}
+        <Text style={{ fontSize: labelSize }} className="text-active-icon mt-1">
+          {modo === "valor"
+            ? `equivale a ${pctAtual.toFixed(0)}% do bem`
+            : `equivale a ${entrada.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`}
+        </Text>
+      </View>
+    );
+  },
+);
+
+// ---------------------------------------------------------------------------
+// CampoPeriodo — prazo alternável entre meses e anos. Para fora, SEMPRE
+// reporta em meses (é o que a simulação consome); a unidade só muda o
+// que aparece no campo. Mesmo esqueleto do CampoEntradaFinanciamento
+// (alternador dentro do input, `py-1.5` + `paddingVertical: 6`) para ter
+// a mesma altura do campo vizinho na linha.
+// ---------------------------------------------------------------------------
+
+export const CampoPeriodo = memo(function CampoPeriodo({
+  label,
+  meses,
+  unidade,
+  onChangeMeses,
+  onChangeUnidade,
+  maximoMeses,
+}: {
+  label: string;
+  meses: number;
+  unidade: "meses" | "anos";
+  onChangeMeses: (meses: number) => void;
+  onChangeUnidade: (unidade: "meses" | "anos") => void;
+  maximoMeses: number;
+}) {
+  const colors = useThemeColors();
+
+  const handleChange = useCallback(
+    (texto: string) => {
+      const digitos = texto.replace(/[^0-9]/g, "");
+      const n = digitos ? parseInt(digitos, 10) : 0;
+      const emMeses = unidade === "anos" ? n * 12 : n;
+      onChangeMeses(Math.min(emMeses, maximoMeses));
+    },
+    [unidade, onChangeMeses, maximoMeses],
+  );
+
+  const trocarUnidade = useCallback(
+    (nova: "meses" | "anos") => {
+      if (nova === unidade) return;
+      // 60 meses vira 5 anos (não "60 anos"). Em anos o campo só aceita
+      // inteiros, então 18 meses arredonda para 2 anos.
+      if (nova === "anos")
+        onChangeMeses(Math.max(1, Math.round(meses / 12)) * 12);
+      onChangeUnidade(nova);
+    },
+    [unidade, meses, onChangeMeses, onChangeUnidade],
+  );
+
+  const exibicao =
+    unidade === "anos"
+      ? String(Math.round(meses / 12))
+      : String(Math.round(meses));
+
+  return (
+    <View className="flex-1">
       <Text style={{ fontSize: labelSize }} className="text-second-text mb-1.5">
         {label}
       </Text>
 
       <View className="bg-input-background border border-input-border rounded-xl pl-3 pr-1.5 py-1.5 flex-row items-center">
-        {modo === "valor" ? (
-          <TextInput
-            value={exibicaoValor}
-            onChangeText={handleValorChange}
-            keyboardType="numeric"
-            style={{ fontSize: inputTextSize, color: colors["main-text"], flex: 1, padding: 0, paddingVertical: 6 }}
-            accessibilityLabel={`${label} em reais`}
-          />
-        ) : (
-          <TextInput
-            value={exibicaoPct}
-            onChangeText={handlePctChange}
-            onFocus={() => setRascunhoPct(pctAtual.toLocaleString("pt-BR", { maximumFractionDigits: 1 }).replace(".", ","))}
-            onBlur={consolidarPct}
-            onSubmitEditing={consolidarPct}
-            keyboardType="numeric"
-            style={{ fontSize: inputTextSize, color: colors["main-text"], flex: 1, padding: 0, paddingVertical: 6 }}
-            accessibilityLabel={`${label} em porcentagem`}
-          />
-        )}
+        <TextInput
+          value={exibicao}
+          onChangeText={handleChange}
+          keyboardType="number-pad"
+          style={{
+            fontSize: inputTextSize,
+            color: colors["main-text"],
+            flex: 1,
+            padding: 0,
+            paddingVertical: 6,
+          }}
+          accessibilityLabel={`${label} em ${unidade}`}
+        />
 
-        {/* Alternador R$ / % — segmentado, dentro do campo */}
         <View className="flex-row bg-main-background rounded-lg overflow-hidden ml-2">
-          {(["valor", "percentual"] as ModoEntrada[]).map((m) => {
-            const ativo = modo === m;
+          {(["meses", "anos"] as const).map((u) => {
+            const ativo = unidade === u;
             return (
               <Pressable
-                key={m}
-                onPress={() => {
-                  setRascunhoPct(null);
-                  setModo(m);
-                }}
-                className={`px-2.5 py-1 ${ativo ? "bg-active-icon" : ""}`}
+                key={u}
+                onPress={() => trocarUnidade(u)}
+                className={`px-2 py-1 ${ativo ? "bg-active-icon" : ""}`}
                 accessibilityRole="button"
                 accessibilityState={{ selected: ativo }}
-                accessibilityLabel={m === "valor" ? "Entrada em reais" : "Entrada em porcentagem do valor do bem"}
+                accessibilityLabel={
+                  u === "meses" ? "Período em meses" : "Período em anos"
+                }
               >
                 <Text
                   style={{ fontSize: labelSize }}
-                  className={ativo ? "text-white font-Inter-SemiBold" : "text-second-text font-Inter-Medium"}
+                  className={
+                    ativo
+                      ? "text-white font-Inter-SemiBold"
+                      : "text-second-text font-Inter-Medium"
+                  }
                 >
-                  {m === "valor" ? "R$" : "%"}
+                  {u === "meses" ? "mês" : "ano"}
                 </Text>
               </Pressable>
             );
           })}
         </View>
       </View>
-
-      {/* Linha auxiliar: mostra o "outro" formato, para o usuário ver a
-          equivalência sem trocar o modo. */}
-      <Text style={{ fontSize: labelSize }} className="text-active-icon mt-1">
-        {modo === "valor"
-          ? `equivale a ${pctAtual.toFixed(0)}% do bem`
-          : `equivale a ${entrada.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`}
-      </Text>
     </View>
   );
 });
+
+// ---------------------------------------------------------------------------
+// SeletorSegmentado — linha de opções exclusivas (abas pequenas), com o
+// visual do app em vez de qualquer controle nativo. Segmentos de largura
+// igual; o texto encolhe se não couber, em vez de quebrar o layout.
+// ---------------------------------------------------------------------------
+
+export function SeletorSegmentado<T extends string>({
+  opcoes,
+  valor,
+  onChange,
+}: {
+  opcoes: { valor: T; rotulo: string }[];
+  valor: T;
+  onChange: (valor: T) => void;
+}) {
+  const textoSize = moderateScale(12);
+  return (
+    <View className="flex-row bg-input-background border border-input-border rounded-xl p-1">
+      {opcoes.map((opcao) => {
+        const ativo = opcao.valor === valor;
+        return (
+          <Pressable
+            key={opcao.valor}
+            onPress={() => onChange(opcao.valor)}
+            className={`flex-1 items-center justify-center py-2 px-1 rounded-lg ${ativo ? "bg-active-icon" : "active:opacity-70"}`}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: ativo }}
+            accessibilityLabel={opcao.rotulo}
+          >
+            <Text
+              style={{ fontSize: textoSize }}
+              className={
+                ativo
+                  ? "text-white font-Inter-SemiBold"
+                  : "text-second-text font-Inter-Medium"
+              }
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              {opcao.rotulo}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // CampoTaxa — entrada de taxa percentual (juros / rentabilidade). Campo
@@ -311,7 +521,9 @@ export const CampoTaxa = memo(function CampoTaxa({
   }, [rascunho, onChange, minimo, maximo]);
 
   const textoExibido =
-    rascunho !== null ? rascunho : valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+    rascunho !== null
+      ? rascunho
+      : valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
   return (
     <View className="flex-1">
@@ -326,10 +538,18 @@ export const CampoTaxa = memo(function CampoTaxa({
           onBlur={consolidar}
           onSubmitEditing={consolidar}
           keyboardType="numeric"
-          style={{ fontSize: inputTextSize, color: colors["main-text"], flex: 1, padding: 0 }}
+          style={{
+            fontSize: inputTextSize,
+            color: colors["main-text"],
+            flex: 1,
+            padding: 0,
+          }}
           accessibilityLabel={label}
         />
-        <Text style={{ fontSize: labelSize }} className="text-desactived-text ml-2">
+        <Text
+          style={{ fontSize: labelSize }}
+          className="text-desactived-text ml-2"
+        >
           {sufixo}
         </Text>
       </View>
@@ -341,7 +561,10 @@ export const CampoTaxa = memo(function CampoTaxa({
 // CampoDropdown — seleção de uma opção de uma lista fixa
 // ---------------------------------------------------------------------------
 
-export type OpcaoDropdown<T extends string | number> = { valor: T; rotulo: string };
+export type OpcaoDropdown<T extends string | number> = {
+  valor: T;
+  rotulo: string;
+};
 
 function CampoDropdownInner<T extends string | number>({
   label,
@@ -384,7 +607,12 @@ function CampoDropdownInner<T extends string | number>({
             >
               {selecionada?.rotulo ?? "Selecionar"}
             </Text>
-            <Ionicons name="chevron-down" color={colors["active-icon"]} size={16} style={{ flexShrink: 0 }} />
+            <Ionicons
+              name="chevron-down"
+              color={colors["active-icon"]}
+              size={16}
+              style={{ flexShrink: 0 }}
+            />
           </Pressable>
         )}
       >
@@ -403,11 +631,21 @@ function CampoDropdownInner<T extends string | number>({
               >
                 <Text
                   style={{ fontSize: inputTextSize }}
-                  className={ativa ? "text-active-icon font-Inter-Medium" : "text-main-text"}
+                  className={
+                    ativa
+                      ? "text-active-icon font-Inter-Medium"
+                      : "text-main-text"
+                  }
                 >
                   {opcao.rotulo}
                 </Text>
-                {ativa && <Ionicons name="checkmark" color={colors["active-icon"]} size={16} />}
+                {ativa && (
+                  <Ionicons
+                    name="checkmark"
+                    color={colors["active-icon"]}
+                    size={16}
+                  />
+                )}
               </Pressable>
             );
           });
@@ -431,4 +669,6 @@ function CampoDropdownInner<T extends string | number>({
   );
 }
 
-export const CampoDropdown = memo(CampoDropdownInner) as typeof CampoDropdownInner;
+export const CampoDropdown = memo(
+  CampoDropdownInner,
+) as typeof CampoDropdownInner;

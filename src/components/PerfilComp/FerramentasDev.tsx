@@ -1,10 +1,15 @@
 import { moderateScale } from "@/utils/scale";
-import { View, Text } from "react-native";
+import { View, Text, Modal } from "react-native";
 import { memo, useCallback, useState } from "react";
 import { MenuItem } from "./MenuItem";
+import { PassosIniciais } from "@/components/Onboarding/PassosIniciais";
+import { criarDadosExemplo } from "@/database/dadosExemplo";
 import { useResetApp } from "@/context/ResetAppContext";
 import { useDialogo } from "@/context/DialogoContext";
-import { popularDadosDeTesteDev, removerDadosDeTesteDev } from "@/database/dadosTesteDev";
+import {
+  popularDadosDeTesteDev,
+  removerDadosDeTesteDev,
+} from "@/database/dadosTesteDev";
 
 /**
  * Card de ferramentas de DESENVOLVIMENTO na tela de Perfil — só é
@@ -16,6 +21,7 @@ import { popularDadosDeTesteDev, removerDadosDeTesteDev } from "@/database/dados
  * (mesmo mecanismo do "restaurar backup") para as telas relerem o banco.
  */
 function FerramentasDevBase() {
+  const [passosAbertos, setPassosAbertos] = useState(false);
   const { remontarDados } = useResetApp();
   const { avisar } = useDialogo();
   const [ocupado, setOcupado] = useState(false);
@@ -26,9 +32,15 @@ function FerramentasDevBase() {
     try {
       const ms = await popularDadosDeTesteDev(3000);
       remontarDados();
-      await avisar({ titulo: "Dados de teste", mensagem: `3000 transações inseridas em ${ms} ms.` });
+      await avisar({
+        titulo: "Dados de teste",
+        mensagem: `3000 transações inseridas em ${ms} ms.`,
+      });
     } catch (e) {
-      await avisar({ titulo: "Falhou", mensagem: e instanceof Error ? e.message : String(e) });
+      await avisar({
+        titulo: "Falhou",
+        mensagem: e instanceof Error ? e.message : String(e),
+      });
     } finally {
       setOcupado(false);
     }
@@ -40,9 +52,15 @@ function FerramentasDevBase() {
     try {
       const total = await removerDadosDeTesteDev();
       remontarDados();
-      await avisar({ titulo: "Dados de teste", mensagem: `${total} transações de teste removidas.` });
+      await avisar({
+        titulo: "Dados de teste",
+        mensagem: `${total} transações de teste removidas.`,
+      });
     } catch (e) {
-      await avisar({ titulo: "Falhou", mensagem: e instanceof Error ? e.message : String(e) });
+      await avisar({
+        titulo: "Falhou",
+        mensagem: e instanceof Error ? e.message : String(e),
+      });
     } finally {
       setOcupado(false);
     }
@@ -50,13 +68,18 @@ function FerramentasDevBase() {
 
   return (
     <View className="bg-card-background border border-dashed border-warn-color rounded-xl p-4">
-      <Text style={{ fontSize: moderateScale(15) }} className="text-warn-color font-Inter-Medium mb-1">
+      <Text
+        style={{ fontSize: moderateScale(15) }}
+        className="text-warn-color font-Inter-Medium mb-1"
+      >
         Ferramentas de desenvolvimento
       </Text>
       <MenuItem
         icone="flask-outline"
         titulo="Gerar 3000 transações de teste"
-        subtitulo={ocupado ? "Processando..." : "Para medir performance (só dev)"}
+        subtitulo={
+          ocupado ? "Processando..." : "Para medir performance (só dev)"
+        }
         onPress={handlePopular}
       />
       <MenuItem
@@ -64,8 +87,32 @@ function FerramentasDevBase() {
         titulo="Remover transações de teste"
         subtitulo="Apaga só as geradas acima"
         onPress={handleRemover}
+      />
+      <MenuItem
+        icone="eye-outline"
+        titulo="Criar dados de exemplo"
+        subtitulo="Os mesmos do “Só olhar primeiro” — apague pelo aviso da Início"
+        onPress={() => {
+          void criarDadosExemplo()
+            .then(() => remontarDados())
+            .catch((e) => console.warn("[FerramentasDev] exemplos:", e));
+        }}
+      />
+      <MenuItem
+        icone="footsteps-outline"
+        titulo="Ver passos iniciais"
+        subtitulo="Abre a primeira abertura sem gravar nada"
+        onPress={() => setPassosAbertos(true)}
         isLast
       />
+      <Modal
+        visible={passosAbertos}
+        animationType="slide"
+        onRequestClose={() => setPassosAbertos(false)}
+        statusBarTranslucent
+      >
+        <PassosIniciais simulacao onConcluir={() => setPassosAbertos(false)} />
+      </Modal>
     </View>
   );
 }

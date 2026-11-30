@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { View, Text, Pressable, Modal, Animated, Easing, useWindowDimensions } from "react-native";
 import { memo, useEffect, useRef, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { alturaFooterFlutuante } from "@/components/Footer";
 
 type Acao = "novaTransacao" | "importarExtrato" | "novaMeta" | "novoCompromisso";
 
@@ -14,17 +15,25 @@ type Props = {
   onSelecionar: (acao: Acao) => void;
 };
 
-const OPCOES: { acao: Acao; titulo: string; icone: keyof typeof Ionicons.glyphMap; cor: string }[] = [
-  { acao: "novaTransacao", titulo: "Nova transação", icone: "add-circle-outline", cor: coresIdentidade["active-icon"] },
-  { acao: "importarExtrato", titulo: "Importar extrato", icone: "document-attach-outline", cor: coresIdentidade["sucess-color"] },
-  { acao: "novaMeta", titulo: "Nova meta", icone: "flag-outline", cor: coresIdentidade["warn-color"] },
-  { acao: "novoCompromisso", titulo: "Novo compromisso", icone: "calendar-outline", cor: "#378ADD" },
+// Nomes do dia a dia + uma linha do que cada opção faz — quem chega
+// não precisa saber o que é "compromisso" ou "meta" no app.
+const OPCOES: {
+  acao: Acao;
+  titulo: string;
+  descricao: string;
+  icone: keyof typeof Ionicons.glyphMap;
+  cor: string;
+}[] = [
+  { acao: "novaTransacao", titulo: "Gastei ou recebi", descricao: "Registrar uma transação", icone: "add-circle-outline", cor: coresIdentidade["active-icon"] },
+  { acao: "importarExtrato", titulo: "Importar extrato", descricao: "Trazer várias do banco de uma vez", icone: "document-attach-outline", cor: coresIdentidade["sucess-color"] },
+  { acao: "novoCompromisso", titulo: "Conta a pagar", descricao: "Vence num dia e o app avisa", icone: "calendar-outline", cor: "#378ADD" },
+  { acao: "novaMeta", titulo: "Juntar dinheiro", descricao: "Criar uma meta", icone: "flag-outline", cor: coresIdentidade["warn-color"] },
 ];
 
-// Altura aproximada da barra de footer (para ancorar o menu logo acima
-// dela, independente do dispositivo) — mesma lógica de padding usada
-// em footer.tsx (paddingTop 6 + paddingBottom dinâmico + conteúdo).
-const ALTURA_FOOTER_BASE = 64;
+// A altura da barra flutuante (com margem e safe area) vem do próprio
+// Footer (`alturaFooterFlutuante`), para o menu ficar sempre logo acima
+// dela. O +12 no `bottom` do card dá folga para o botão "+", que cresce
+// uns 3px além da barra quando o menu abre.
 
 function MenuAcaoRapidaBase({ visivel, onFechar, onSelecionar }: Props) {
   const colors = useThemeColors();
@@ -78,7 +87,7 @@ function MenuAcaoRapidaBase({ visivel, onFechar, onSelecionar }: Props) {
     outputRange: [16, 0], // sobe 16px ao abrir, desce 16px ao fechar
   });
 
-  const alturaFooter = ALTURA_FOOTER_BASE + insets.bottom;
+  const alturaFooter = alturaFooterFlutuante(insets.bottom);
 
   return (
     <Modal
@@ -123,8 +132,8 @@ function MenuAcaoRapidaBase({ visivel, onFechar, onSelecionar }: Props) {
         style={{
           position: "absolute",
           bottom: alturaFooter + 12,
-          left: width / 2 - 130,
-          width: 260,
+          left: width / 2 - 140,
+          width: 280,
           opacity: progresso,
           transform: [{ translateY }],
         }}
@@ -135,17 +144,22 @@ function MenuAcaoRapidaBase({ visivel, onFechar, onSelecionar }: Props) {
               key={opcao.acao}
               onPress={() => onSelecionar(opcao.acao)}
               className={`flex-row items-center gap-3 px-4 py-3 active:opacity-70 ${
-                index < OPCOES.length - 1 ? "border-b border-lines-divisions/60" : ""
+                index < OPCOES.length - 1 ? "border-b border-lines-divisions-60" : ""
               }`}
               accessibilityRole="button"
-              accessibilityLabel={opcao.titulo}
+              accessibilityLabel={`${opcao.titulo}. ${opcao.descricao}`}
             >
-              <View style={{ backgroundColor: `${opcao.cor}22` }} className="w-8 h-8 rounded-full items-center justify-center">
-                <Ionicons name={opcao.icone} color={opcao.cor} size={16} />
+              <View style={{ backgroundColor: `${opcao.cor}22` }} className="w-9 h-9 rounded-xl items-center justify-center">
+                <Ionicons name={opcao.icone} color={opcao.cor} size={17} />
               </View>
-              <Text style={{ fontSize: itemTitleSize }} className="text-main-text font-Inter-Medium flex-1">
-                {opcao.titulo}
-              </Text>
+              <View className="flex-1">
+                <Text style={{ fontSize: itemTitleSize }} className="text-main-text font-Inter-Medium">
+                  {opcao.titulo}
+                </Text>
+                <Text style={{ fontSize: moderateScale(10.5) }} className="text-second-text">
+                  {opcao.descricao}
+                </Text>
+              </View>
             </Pressable>
           ))}
 

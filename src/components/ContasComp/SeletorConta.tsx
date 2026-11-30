@@ -1,9 +1,10 @@
-import { memo, useMemo } from "react";
-import { View, Text, Pressable, ScrollView } from "react-native";
+import { memo, useMemo, useState } from "react";
+import { View, Text, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { moderateScale } from "@/utils/scale";
 import { useThemeColors } from "@/theme/useThemeColors";
-import { DropdownMenu } from "@/components/common/DropdownMenu";
+import { LinhaCampo } from "@/components/common/FolhaFormulario";
+import { FolhaSelecao, ItemSelecao } from "@/components/common/FolhaSelecao";
 import { useContas } from "@/context/ContasContext";
 import { ContaComSaldo, TipoConta } from "@/database/contasQueries";
 
@@ -17,16 +18,36 @@ type Props = {
   // Restringe a um tipo (ex: só cartões no "pagar fatura").
   somenteTipo?: TipoConta;
   desabilitado?: boolean;
+  /** "linha": gatilho no formato LinhaCampo (folhas de formulário). */
+  variante?: "campo" | "linha";
+  /** Sem divisor embaixo (última linha do GrupoLinhas). */
+  ultima?: boolean;
 };
 
 /** Selo colorido com a sigla da conta — o mesmo visual dos chips de banco. */
-export function SeloConta({ sigla, cor, tamanho = 24 }: { sigla: string; cor: string; tamanho?: number }) {
+export function SeloConta({
+  sigla,
+  cor,
+  tamanho = 24,
+}: {
+  sigla: string;
+  cor: string;
+  tamanho?: number;
+}) {
   return (
     <View
-      style={{ backgroundColor: cor, width: tamanho, height: tamanho, borderRadius: tamanho * 0.28 }}
+      style={{
+        backgroundColor: cor,
+        width: tamanho,
+        height: tamanho,
+        borderRadius: tamanho * 0.28,
+      }}
       className="items-center justify-center flex-shrink-0"
     >
-      <Text style={{ fontSize: tamanho * 0.4 }} className="text-white font-Inter-Bold">
+      <Text
+        style={{ fontSize: tamanho * 0.4 }}
+        className="text-white font-Inter-Bold"
+      >
         {sigla}
       </Text>
     </View>
@@ -34,8 +55,9 @@ export function SeloConta({ sigla, cor, tamanho = 24 }: { sigla: string; cor: st
 }
 
 /**
- * Dropdown de contas ativas (bancos do catálogo + contas criadas no
- * import de OFX). Substitui a lista fixa BANCOS_SUPORTADOS nos
+ * Escolha de conta entre as ativas (bancos do catálogo + contas criadas
+ * no import de OFX), numa FolhaSelecao — antes um dropdown preso ao
+ * campo, que ficava cortado quando o campo estava no fim da tela. Substitui a lista fixa BANCOS_SUPORTADOS nos
  * formulários. Contas tipo cartão só existem em bancos da versão de
  * teste (a criação foi removida), mas seguem identificadas aqui.
  */
@@ -47,6 +69,8 @@ function SeletorContaBase({
   excluirId,
   somenteTipo,
   desabilitado,
+  variante = "campo",
+  ultima,
 }: Props) {
   const colors = useThemeColors();
   const { contasAtivas, obterConta } = useContas();
@@ -56,102 +80,118 @@ function SeletorContaBase({
   const opcoes = useMemo(
     () =>
       contasAtivas.filter(
-        (c) => c.id !== excluirId && (!somenteTipo || c.tipo === somenteTipo)
+        (c) => c.id !== excluirId && (!somenteTipo || c.tipo === somenteTipo),
       ),
-    [contasAtivas, excluirId, somenteTipo]
+    [contasAtivas, excluirId, somenteTipo],
   );
   const selecionada = contaId ? obterConta(contaId) : undefined;
 
+  const linha = variante === "linha";
+  const [aberto, setAberto] = useState(false);
+  const abrir = () => setAberto(true);
+  const fechar = () => setAberto(false);
+
   return (
     <View>
-      <Text style={{ fontSize: labelSize, color: colors["second-text"] }} className="mb-1.5">
-        {label}
-      </Text>
-      <DropdownMenu
-        larguraDoTrigger
-        alinhamento="esquerda"
-        trigger={({ abrir, aberto }) => (
-          <Pressable
-            onPress={abrir}
-            disabled={desabilitado}
-            style={{
-              backgroundColor: colors["input-background"],
-              borderColor: aberto ? colors["active-icon"] : colors["input-border"],
-            }}
-            className="border rounded-xl px-3 py-3 flex-row items-center gap-2"
-            accessibilityRole="button"
-            accessibilityLabel={`${label}. ${selecionada ? selecionada.nome : "Nenhuma selecionada"}`}
-          >
-            {selecionada ? (
-              <>
-                <SeloConta sigla={selecionada.sigla} cor={selecionada.cor} />
-                <Text
-                  style={{ fontSize: textoSize, color: colors["main-text"] }}
-                  className="font-Inter-Medium flex-1"
-                  numberOfLines={1}
-                >
-                  {selecionada.nome}
-                </Text>
-              </>
-            ) : (
-              <Text style={{ fontSize: textoSize, color: colors["desactived-text"] }} className="flex-1">
-                {placeholder}
+      {!linha && (
+        <Text
+          style={{ fontSize: labelSize, color: colors["second-text"] }}
+          className="mb-1.5"
+        >
+          {label}
+        </Text>
+      )}
+      {linha ? (
+        <LinhaCampo
+          icone="wallet-outline"
+          cor={colors["active-icon"]}
+          rotulo={label}
+          valor={selecionada?.nome}
+          valorVazio={placeholder}
+          esquerdaValor={
+            selecionada ? (
+              <SeloConta
+                sigla={selecionada.sigla}
+                cor={selecionada.cor}
+                tamanho={20}
+              />
+            ) : undefined
+          }
+          onPress={abrir}
+          desabilitado={desabilitado}
+          ultima={ultima}
+        />
+      ) : (
+        <Pressable
+          onPress={abrir}
+          disabled={desabilitado}
+          style={{
+            backgroundColor: colors["input-background"],
+            borderColor: aberto
+              ? colors["active-icon"]
+              : colors["input-border"],
+          }}
+          className="border rounded-xl px-3 py-3 flex-row items-center gap-2"
+          accessibilityRole="button"
+          accessibilityLabel={`${label}. ${selecionada ? selecionada.nome : "Nenhuma selecionada"}`}
+        >
+          {selecionada ? (
+            <>
+              <SeloConta sigla={selecionada.sigla} cor={selecionada.cor} />
+              <Text
+                style={{ fontSize: textoSize, color: colors["main-text"] }}
+                className="font-Inter-Medium flex-1"
+                numberOfLines={1}
+              >
+                {selecionada.nome}
               </Text>
-            )}
-            <Ionicons
-              name="chevron-down"
-              color={aberto ? colors["active-icon"] : colors["second-text"]}
-              size={16}
-            />
-          </Pressable>
-        )}
+            </>
+          ) : (
+            <Text
+              style={{
+                fontSize: textoSize,
+                color: colors["desactived-text"],
+              }}
+              className="flex-1"
+            >
+              {placeholder}
+            </Text>
+          )}
+          <Ionicons
+            name="chevron-down"
+            color={aberto ? colors["active-icon"] : colors["second-text"]}
+            size={16}
+          />
+        </Pressable>
+      )}
+
+      <FolhaSelecao
+        visivel={aberto}
+        onFechar={fechar}
+        titulo={label === "Conta" ? "Escolher conta" : label}
       >
-        {({ fechar }) => (
-          <ScrollView style={{ maxHeight: 280 }} nestedScrollEnabled>
-            <View className="py-1">
-              {opcoes.length === 0 && (
-                <Text style={{ fontSize: textoSize, color: colors["second-text"] }} className="px-4 py-3">
-                  Nenhuma conta disponível.
-                </Text>
-              )}
-              {opcoes.map((c, index) => {
-                const marcada = c.id === contaId;
-                return (
-                  <Pressable
-                    key={c.id}
-                    onPress={() => {
-                      onSelecionar(c);
-                      fechar();
-                    }}
-                    style={index < opcoes.length - 1 ? { borderBottomWidth: 1, borderColor: `${colors["lines-divisions"]}99` } : undefined}
-                    className="flex-row items-center gap-3 px-4 py-3 active:opacity-70"
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: marcada }}
-                    accessibilityLabel={c.nome}
-                  >
-                    <SeloConta sigla={c.sigla} cor={c.cor} tamanho={28} />
-                    <View className="flex-1">
-                      <Text
-                        style={{ fontSize: textoSize, color: marcada ? colors["active-icon"] : colors["main-text"] }}
-                        className={marcada ? "font-Inter-Medium" : ""}
-                        numberOfLines={1}
-                      >
-                        {c.nome}
-                      </Text>
-                      {c.tipo === "cartao" && (
-                        <Text style={{ fontSize: moderateScale(10), color: colors["second-text"] }}>
-                          Cartão de crédito
-                        </Text>
-                      )}
-                    </View>
-                    {marcada && <Ionicons name="checkmark" color={colors["active-icon"]} size={16} />}
-                  </Pressable>
-                );
-              })}
-            </View>
-          </ScrollView>
+        {opcoes.length === 0 && (
+          <Text
+            style={{ fontSize: textoSize, color: colors["second-text"] }}
+            className="px-3 py-3"
+          >
+            Nenhuma conta disponível.
+          </Text>
         )}
-      </DropdownMenu>
+        {opcoes.map((c) => (
+          <ItemSelecao
+            key={c.id}
+            esquerda={<SeloConta sigla={c.sigla} cor={c.cor} tamanho={36} />}
+            titulo={c.nome}
+            detalhe={c.tipo === "cartao" ? "Cartão de crédito" : undefined}
+            selecionado={c.id === contaId}
+            onPress={() => {
+              onSelecionar(c);
+              fechar();
+            }}
+          />
+        ))}
+      </FolhaSelecao>
     </View>
   );
 }

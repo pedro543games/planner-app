@@ -4,7 +4,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { View, Text, Pressable } from "react-native";
 import { memo } from "react";
 import { TipoSimulacao } from "@/database/simulacoesQueries";
-import { DropdownMenu } from "@/components/common/DropdownMenu";
 
 // Cor de identidade de cada simulador — fixa, não muda com o tema
 // (mesma ideia das cores das categorias). Roxo/âmbar/verde/azul.
@@ -45,92 +44,112 @@ export const TIPOS_SIMULACAO: {
   },
 ];
 
+/** Cor de identidade do tipo (atalho para os simuladores). */
+export function corDoTipo(tipo: TipoSimulacao): string {
+  return TIPOS_SIMULACAO.find((t) => t.tipo === tipo)?.cor ?? "#7C3AED";
+}
+
+// Descrição curta para caber no card da grade (a longa, acima, continua
+// sendo usada como rótulo de acessibilidade).
+const DESCRICAO_CURTA: Record<TipoSimulacao, string> = {
+  financiamento: "Imóvel, carro, com entrada",
+  emprestimo: "Pessoal, sem entrada",
+  investimento: "Acumular, retiradas, renda",
+  cambio: "IOF e spread",
+};
+
 type Props = {
   selecionado: TipoSimulacao;
   onSelecionar: (tipo: TipoSimulacao) => void;
+  /** Quantas simulações salvas existem (0 esconde o atalho). */
+  quantidadeSalvas: number;
+  onAbrirSalvas: () => void;
 };
 
-function SeletorTipoSimulacaoBase({ selecionado, onSelecionar }: Props) {
+/**
+ * Escolha do tipo de simulação: os 4 tipos VISÍVEIS numa grade 2×2 (antes
+ * ficavam num dropdown), cada um na sua cor. O selecionado ganha borda e
+ * fundo suave da cor. No canto, atalho para as simulações salvas.
+ */
+function SeletorTipoSimulacaoBase({
+  selecionado,
+  onSelecionar,
+  quantidadeSalvas,
+  onAbrirSalvas,
+}: Props) {
   const colors = useThemeColors();
-  const labelSize = moderateScale(11);
-  const valorSize = moderateScale(14);
-  const descSize = moderateScale(10);
-
-  const atual = TIPOS_SIMULACAO.find((t) => t.tipo === selecionado)!;
-
   return (
-    <View className="bg-card-background border border-lines-divisions rounded-xl p-4">
-      <Text style={{ fontSize: labelSize }} className="text-second-text mb-1.5">
-        Tipo de simulação
-      </Text>
-
-      <DropdownMenu
-        larguraDoTrigger
-        alinhamento="esquerda"
-        trigger={({ abrir }) => (
+    <View>
+      <View className="flex-row justify-between items-center mb-2">
+        <Text
+          style={{ fontSize: moderateScale(12) }}
+          className="text-second-text"
+        >
+          O que você quer simular?
+        </Text>
+        {quantidadeSalvas > 0 && (
           <Pressable
-            onPress={abrir}
-            className="bg-input-background border border-input-border rounded-xl px-3 py-3 flex-row items-center gap-3 active:opacity-70"
+            onPress={onAbrirSalvas}
+            hitSlop={10}
+            className="flex-row items-center gap-1 active:opacity-60"
             accessibilityRole="button"
-            accessibilityLabel={`Tipo de simulação: ${atual.titulo}`}
+            accessibilityLabel={`Ver simulações salvas (${quantidadeSalvas})`}
           >
-            <View
-              style={{ backgroundColor: `${atual.cor}22` }}
-              className="w-9 h-9 rounded-full items-center justify-center flex-shrink-0"
+            <Ionicons
+              name="bookmark-outline"
+              color={colors["active-icon"]}
+              size={13}
+            />
+            <Text
+              style={{ fontSize: moderateScale(12) }}
+              className="text-active-icon font-Inter-Medium"
             >
-              <Ionicons name={atual.icone} color={atual.cor} size={17} />
-            </View>
-            <View className="flex-1">
-              <Text style={{ fontSize: valorSize }} className="text-main-text font-Inter-Medium">
-                {atual.titulo}
-              </Text>
-              <Text style={{ fontSize: descSize }} className="text-desactived-text" numberOfLines={1}>
-                {atual.descricao}
-              </Text>
-            </View>
-            <Ionicons name="chevron-down" color={colors["active-icon"]} size={18} />
+              Salvas · {quantidadeSalvas}
+            </Text>
           </Pressable>
         )}
+      </View>
+      <View
+        className="flex-row flex-wrap justify-between"
+        style={{ rowGap: 8 }}
       >
-        {({ fechar }) => (
-          <View className="py-1">
-            {TIPOS_SIMULACAO.map((item) => {
-              const ativo = item.tipo === selecionado;
-              return (
-                <Pressable
-                  key={item.tipo}
-                  onPress={() => {
-                    onSelecionar(item.tipo);
-                    fechar();
-                  }}
-                  className="px-3 py-2.5 flex-row items-center gap-3 active:bg-input-background"
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: ativo }}
-                >
-                  <View
-                    style={{ backgroundColor: `${item.cor}22` }}
-                    className="w-8 h-8 rounded-full items-center justify-center flex-shrink-0"
-                  >
-                    <Ionicons name={item.icone} color={item.cor} size={15} />
-                  </View>
-                  <View className="flex-1">
-                    <Text
-                      style={{ fontSize: valorSize }}
-                      className={ativo ? "text-active-icon font-Inter-Medium" : "text-main-text"}
-                    >
-                      {item.titulo}
-                    </Text>
-                    <Text style={{ fontSize: descSize }} className="text-desactived-text" numberOfLines={2}>
-                      {item.descricao}
-                    </Text>
-                  </View>
-                  {ativo && <Ionicons name="checkmark" color={colors["active-icon"]} size={16} />}
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
-      </DropdownMenu>
+        {TIPOS_SIMULACAO.map((t) => {
+          const ativo = t.tipo === selecionado;
+          return (
+            <Pressable
+              key={t.tipo}
+              onPress={() => onSelecionar(t.tipo)}
+              style={{
+                width: "48.8%",
+                borderColor: ativo ? t.cor : colors["lines-divisions"],
+                backgroundColor: ativo
+                  ? `${t.cor}1A`
+                  : colors["card-background"],
+              }}
+              className="border rounded-xl p-3 active:opacity-80"
+              accessibilityRole="radio"
+              accessibilityState={{ selected: ativo }}
+              accessibilityLabel={`${t.titulo}: ${t.descricao}`}
+            >
+              <Ionicons name={t.icone} color={t.cor} size={19} />
+              <Text
+                style={{ fontSize: moderateScale(13) }}
+                className="text-main-text font-Inter-Medium mt-1.5"
+                numberOfLines={1}
+              >
+                {t.titulo}
+              </Text>
+              <Text
+                style={{ fontSize: moderateScale(10.5) }}
+                className="text-desactived-text"
+                numberOfLines={1}
+              >
+                {DESCRICAO_CURTA[t.tipo]}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }

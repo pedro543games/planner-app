@@ -1,4 +1,5 @@
 import { getDatabase, executarNaFila } from "./database";
+import { existemDadosExemplo } from "./dadosExemplo";
 import { listarResumoPorCategoria } from "./queries";
 import { listarLimitesCategoria } from "./limitesCategoriaQueries";
 import { obterCategoriaPorId } from "./categorias";
@@ -44,6 +45,9 @@ export async function verificarAlertasOrcamento(): Promise<void> {
     const mesAno = hoje.slice(0, 7);
     const limites = await listarLimitesCategoria(mesAno);
     if (limites.length === 0) return;
+    // Gastos de exemplo ("Só olhar primeiro") não podem gerar aviso de
+    // limite estourado — enquanto houver exemplos, fica quieto.
+    if (await existemDadosExemplo()) return;
 
     const [a, m] = mesAno.split("-").map(Number);
     const fim = `${mesAno}-${String(new Date(a, m, 0).getDate()).padStart(2, "0")}`;

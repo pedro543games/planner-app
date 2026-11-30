@@ -2,6 +2,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { SimulacaoSalva } from "@/database/simulacoesQueries";
 import { FormatToCurrency } from "@/utils/formatNumber";
+import { formatarPeriodo } from "@/utils/simulacoes";
 
 /**
  * Exporta uma simulação salva como PDF de 1 página e abre a folha de
@@ -83,23 +84,71 @@ function blocosDaSimulacao(s: SimulacaoSalva): {
   }
 
   if (s.tipo === "investimento") {
+    const r = s.resultado;
+    const p = s.parametros;
+    const periodo = formatarPeriodo(p.meses, p.unidadePeriodo);
+    const taxa = `${p.taxaAnualPct}% a.a.`;
+
+    if (r.modo === "retiradas") {
+      const dura = r.mesesAteZerar === null ? "Para sempre" : formatarPeriodo(r.mesesAteZerar);
+      return {
+        destaque: { rotulo: "Saldo final", valor: moeda(r.saldoFinal), nota: `em ${periodo} · ${taxa}` },
+        parametros: [
+          { rotulo: "Valor investido", valor: moeda(p.aporteInicial) },
+          { rotulo: "Retirada mensal", valor: moeda(p.retiradaMensal ?? 0) },
+          { rotulo: "Período", valor: periodo },
+          { rotulo: "Rentabilidade", valor: taxa },
+        ],
+        resultado: [
+          { rotulo: "Saldo final", valor: moeda(r.saldoFinal) },
+          { rotulo: "Total retirado", valor: moeda(r.totalRetirado) },
+          { rotulo: "Rendimentos", valor: moeda(r.rendimentos) },
+          { rotulo: "Retirada sem consumir o investido", valor: moeda(r.retiradaSustentavel) },
+          { rotulo: "Dinheiro dura", valor: dura, forte: true },
+        ],
+      };
+    }
+
+    if (r.modo === "renda") {
+      const ouTraco = (v: number | null) => (v === null ? "—" : moeda(v));
+      return {
+        destaque: {
+          rotulo: "Patrimônio necessário",
+          valor: ouTraco(r.patrimonioNecessario),
+          nota: `para ${moeda(p.rendaMensalDesejada ?? 0)}/mês · ${taxa}`,
+        },
+        parametros: [
+          { rotulo: "Renda mensal desejada", valor: moeda(p.rendaMensalDesejada ?? 0) },
+          { rotulo: "Já investido", valor: moeda(p.aporteInicial) },
+          { rotulo: "Prazo para chegar", valor: periodo },
+          { rotulo: "Rentabilidade", valor: taxa },
+        ],
+        resultado: [
+          { rotulo: "Patrimônio necessário", valor: ouTraco(r.patrimonioNecessario), forte: true },
+          { rotulo: "Aporte mensal necessário", valor: ouTraco(r.aporteMensalNecessario) },
+          { rotulo: "Total aportado", valor: ouTraco(r.totalAportado) },
+          { rotulo: "Rendimento no prazo", valor: ouTraco(r.rendimentoNoPrazo) },
+        ],
+      };
+    }
+
     return {
       destaque: {
         rotulo: "Montante final",
-        valor: moeda(s.resultado.montanteFinal),
-        nota: `em ${s.parametros.meses} meses · ${s.parametros.taxaAnualPct}% a.a.`,
+        valor: moeda(r.montanteFinal),
+        nota: `em ${periodo} · ${taxa}`,
       },
       parametros: [
-        { rotulo: "Aporte inicial", valor: moeda(s.parametros.aporteInicial) },
-        { rotulo: "Aporte mensal", valor: moeda(s.parametros.aporteMensal) },
-        { rotulo: "Período", valor: `${s.parametros.meses} meses` },
-        { rotulo: "Rentabilidade", valor: `${s.parametros.taxaAnualPct}% a.a.` },
+        { rotulo: "Aporte inicial", valor: moeda(p.aporteInicial) },
+        { rotulo: "Aporte mensal", valor: moeda(p.aporteMensal) },
+        { rotulo: "Período", valor: periodo },
+        { rotulo: "Rentabilidade", valor: taxa },
       ],
       resultado: [
-        { rotulo: "Montante final", valor: moeda(s.resultado.montanteFinal) },
-        { rotulo: "Total investido", valor: moeda(s.resultado.totalInvestido) },
-        { rotulo: "Rendimento", valor: moeda(s.resultado.rendimento) },
-        { rotulo: "Rendimento (%)", valor: pct(s.resultado.rendimentoPct), forte: true },
+        { rotulo: "Montante final", valor: moeda(r.montanteFinal) },
+        { rotulo: "Total investido", valor: moeda(r.totalInvestido) },
+        { rotulo: "Rendimento", valor: moeda(r.rendimento) },
+        { rotulo: "Rendimento (%)", valor: pct(r.rendimentoPct), forte: true },
       ],
     };
   }

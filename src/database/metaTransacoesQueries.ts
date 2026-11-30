@@ -55,7 +55,7 @@ export type ItemHistoricoMeta = {
 export async function vincularTransacaoAMeta(
   metaId: string,
   transacaoId: string,
-  valorVinculado: number
+  valorVinculado: number,
 ): Promise<void> {
   return executarNaFila(async () => {
     const db = await getDatabase();
@@ -66,7 +66,7 @@ export async function vincularTransacaoAMeta(
        VALUES (?, ?, ?, ?)
        ON CONFLICT(meta_id, transacao_id) DO UPDATE SET
          valor_vinculado = excluded.valor_vinculado;`,
-      [id, metaId, transacaoId, valorVinculado]
+      [id, metaId, transacaoId, valorVinculado],
     );
   });
 }
@@ -78,13 +78,35 @@ export async function vincularTransacaoAMeta(
  * (não há nada para "recalcular manualmente", já que o progresso é
  * sempre derivado via SUM).
  */
-export async function desvincularTransacao(metaId: string, transacaoId: string): Promise<void> {
+export async function desvincularTransacao(
+  metaId: string,
+  transacaoId: string,
+): Promise<void> {
   return executarNaFila(async () => {
     const db = await getDatabase();
     await db.runAsync(
       `DELETE FROM meta_transacoes WHERE meta_id = ? AND transacao_id = ?;`,
-      [metaId, transacaoId]
+      [metaId, transacaoId],
     );
+  });
+}
+
+/**
+ * Mapa transacaoId → metaId de TODAS as transações já vinculadas a
+ * alguma meta. Usado pelo seletor "Vincular transação" aberto a partir
+ * de uma meta, para mostrar desabilitadas as transações que já estão em
+ * outra meta (uma transação tem no máximo um vínculo na UI).
+ */
+export async function listarTransacoesVinculadas(): Promise<
+  Map<string, string>
+> {
+  return executarNaFila(async () => {
+    const db = await getDatabase();
+    const linhas = await db.getAllAsync<{
+      transacao_id: string;
+      meta_id: string;
+    }>(`SELECT transacao_id, meta_id FROM meta_transacoes;`);
+    return new Map(linhas.map((l) => [l.transacao_id, l.meta_id]));
   });
 }
 
@@ -97,10 +119,14 @@ export async function desvincularTransacao(metaId: string, transacaoId: string):
  * vez no MVP (UNIQUE por par, e a UI nunca oferece vincular a uma
  * segunda meta), isso na prática remove no máximo uma linha.
  */
-export async function desvincularTodosDaTransacao(transacaoId: string): Promise<void> {
+export async function desvincularTodosDaTransacao(
+  transacaoId: string,
+): Promise<void> {
   return executarNaFila(async () => {
     const db = await getDatabase();
-    await db.runAsync(`DELETE FROM meta_transacoes WHERE transacao_id = ?;`, [transacaoId]);
+    await db.runAsync(`DELETE FROM meta_transacoes WHERE transacao_id = ?;`, [
+      transacaoId,
+    ]);
   });
 }
 
@@ -116,7 +142,7 @@ export async function alterarMetaDoVinculo(
   transacaoId: string,
   metaIdAntiga: string,
   metaIdNova: string,
-  valorVinculado: number
+  valorVinculado: number,
 ): Promise<void> {
   return executarNaFila(async () => {
     const db = await getDatabase();
@@ -125,13 +151,13 @@ export async function alterarMetaDoVinculo(
     await db.withTransactionAsync(async () => {
       await db.runAsync(
         `DELETE FROM meta_transacoes WHERE meta_id = ? AND transacao_id = ?;`,
-        [metaIdAntiga, transacaoId]
+        [metaIdAntiga, transacaoId],
       );
       const id = `vinculo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       await db.runAsync(
         `INSERT INTO meta_transacoes (id, meta_id, transacao_id, valor_vinculado)
          VALUES (?, ?, ?, ?);`,
-        [id, metaIdNova, transacaoId, valorVinculado]
+        [id, metaIdNova, transacaoId, valorVinculado],
       );
     });
   });
@@ -147,13 +173,13 @@ export async function alterarMetaDoVinculo(
 export async function ajustarValorVinculado(
   metaId: string,
   transacaoId: string,
-  novoValorVinculado: number
+  novoValorVinculado: number,
 ): Promise<void> {
   return executarNaFila(async () => {
     const db = await getDatabase();
     await db.runAsync(
       `UPDATE meta_transacoes SET valor_vinculado = ? WHERE meta_id = ? AND transacao_id = ?;`,
-      [novoValorVinculado, metaId, transacaoId]
+      [novoValorVinculado, metaId, transacaoId],
     );
   });
 }
@@ -171,7 +197,7 @@ export async function calcularProgressoMeta(metaId: string): Promise<number> {
     const db = await getDatabase();
     const resultado = await db.getFirstAsync<{ total: number }>(
       `SELECT COALESCE(SUM(valor_vinculado), 0) as total FROM meta_transacoes WHERE meta_id = ?;`,
-      [metaId]
+      [metaId],
     );
     return resultado?.total ?? 0;
   });
@@ -182,13 +208,15 @@ export async function calcularProgressoMeta(metaId: string): Promise<number> {
  * Usado por listarMetas() para popular a lista inteira sem disparar
  * uma query por meta (evita N+1) — uma única GROUP BY cobre todas.
  */
-export async function calcularProgressoDeTodasAsMetas(): Promise<Map<string, number>> {
+export async function calcularProgressoDeTodasAsMetas(): Promise<
+  Map<string, number>
+> {
   return executarNaFila(async () => {
     const db = await getDatabase();
     const linhas = await db.getAllAsync<{ meta_id: string; total: number }>(
       `SELECT meta_id, COALESCE(SUM(valor_vinculado), 0) as total
        FROM meta_transacoes
-       GROUP BY meta_id;`
+       GROUP BY meta_id;`,
     );
     return new Map(linhas.map((l) => [l.meta_id, l.total]));
   });
@@ -200,7 +228,9 @@ export async function calcularProgressoDeTodasAsMetas(): Promise<Map<string, num
  * para saber se deve mostrar "Vincular à meta" ou "🎯 Meta: X". Retorna
  * null se a transação não tiver nenhum vínculo (caso comum).
  */
-export async function obterVinculoDaTransacao(transacaoId: string): Promise<VinculoDaTransacao | null> {
+export async function obterVinculoDaTransacao(
+  transacaoId: string,
+): Promise<VinculoDaTransacao | null> {
   return executarNaFila(async () => {
     const db = await getDatabase();
     const linha = await db.getFirstAsync<{
@@ -217,7 +247,7 @@ export async function obterVinculoDaTransacao(transacaoId: string): Promise<Vinc
        INNER JOIN metas m ON m.id = mt.meta_id
        WHERE mt.transacao_id = ?
        LIMIT 1;`,
-      [transacaoId]
+      [transacaoId],
     );
 
     if (!linha) return null;
@@ -239,7 +269,9 @@ export async function obterVinculoDaTransacao(transacaoId: string): Promise<Vinc
  * planejamento). Não é consumida por nenhuma tela ainda nesta rodada,
  * mas a query já fica pronta para uso.
  */
-export async function listarHistoricoDaMeta(metaId: string): Promise<ItemHistoricoMeta[]> {
+export async function listarHistoricoDaMeta(
+  metaId: string,
+): Promise<ItemHistoricoMeta[]> {
   return executarNaFila(async () => {
     const db = await getDatabase();
     const linhas = await db.getAllAsync<{
@@ -257,7 +289,7 @@ export async function listarHistoricoDaMeta(metaId: string): Promise<ItemHistori
        INNER JOIN transacoes t ON t.id = mt.transacao_id
        WHERE mt.meta_id = ?
        ORDER BY t.data DESC, mt.criado_em DESC;`,
-      [metaId]
+      [metaId],
     );
 
     return linhas.map((l) => ({
@@ -291,7 +323,7 @@ export async function listarHistoricoDaMeta(metaId: string): Promise<ItemHistori
  */
 export async function ajustarVinculoAposEdicaoDeValor(
   transacaoId: string,
-  novoValorTransacao: number
+  novoValorTransacao: number,
 ): Promise<void> {
   const vinculo = await obterVinculoDaTransacao(transacaoId);
   if (!vinculo) return;
@@ -302,6 +334,10 @@ export async function ajustarVinculoAposEdicaoDeValor(
   // Só reduz — nunca aumenta o valor vinculado sozinho, mesmo que a
   // transação tenha crescido de valor.
   if (Math.abs(novoValorVinculadoMaximo) < Math.abs(vinculo.valorVinculado)) {
-    await ajustarValorVinculado(vinculo.metaId, transacaoId, novoValorVinculadoMaximo);
+    await ajustarValorVinculado(
+      vinculo.metaId,
+      transacaoId,
+      novoValorVinculadoMaximo,
+    );
   }
 }

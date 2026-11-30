@@ -1,4 +1,5 @@
 import { getDatabase, executarNaFila } from "./database";
+import { SQL_NAO_EXEMPLO } from "./dadosExemplo";
 import { CategoriaId } from "./categorias";
 import { normalizarPadraoDescricao } from "./categorizacao";
 import { dataHojeIso } from "@/utils/dateUtils";
@@ -53,6 +54,7 @@ export async function sugerirRecorrencias(limite = 5): Promise<SugestaoRecorrenc
     }>(
       `SELECT nome, tipo, valor, data, categoria_id FROM transacoes
        WHERE transferencia_id IS NULL AND data >= date(?, '-7 months')
+         AND ${SQL_NAO_EXEMPLO}
        ORDER BY data ASC;`,
       [hoje]
     );

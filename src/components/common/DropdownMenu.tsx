@@ -1,5 +1,5 @@
 import { View, Pressable, Modal, Animated, Easing, LayoutRectangle, LayoutChangeEvent, useWindowDimensions } from "react-native";
-import { ReactNode, useEffect, useRef, useState, useCallback } from "react";
+import { ComponentRef, ReactNode, useEffect, useRef, useState, useCallback } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // Distância mínima que o card deve manter das bordas da tela, para
@@ -75,7 +75,7 @@ export function DropdownMenu({
     alturaConteudoModal > 0 && alturaTela - alturaConteudoModal < insets.top / 2;
   const compensacaoTop = modalEhEdgeToEdge ? 0 : insets.top;
 
-  const triggerRef = useRef<View>(null);
+  const triggerRef = useRef<ComponentRef<typeof View>>(null);
   const progresso = useRef(new Animated.Value(0)).current;
 
   const aoMedirConteudoModal = useCallback((e: LayoutChangeEvent) => {

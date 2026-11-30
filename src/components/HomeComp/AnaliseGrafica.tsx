@@ -2,9 +2,12 @@ import { useThemeColors } from "@/theme/useThemeColors";
 import { moderateScale } from "@/utils/scale";
 import { FormatToCurrency } from "@/utils/formatNumber";
 import { Ionicons } from "@expo/vector-icons";
-import { View, Text, Pressable, useWindowDimensions, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, useWindowDimensions } from "react-native";
+import { Carregando } from "@/components/common/Carregando";
 import Svg, { Circle } from "react-native-svg";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, ReactNode, useEffect, useMemo, useState } from "react";
+import { EntradaAnimada, useProgressoEntrada } from "@/components/common/animacoes";
+import { PeriodoPreset } from "@/hooks/useFiltrosTransacao";
 import { EvolucaoMensal } from "@/components/HomeComp/EvolucaoMensal";
 import { ResumoMetrics, MetricasResumo } from "@/components/HomeComp/ResumoMetrics";
 import {
@@ -16,14 +19,30 @@ import {
 } from "@/database/queries";
 import { obterMetaDeMaiorProgresso } from "@/database/metasQueries";
 import { obterCategoriaPorId } from "@/database/categorias";
-import { useNavigation } from "@/context/NavigationContext";
+import { useNavegacaoAcoes } from "@/context/NavigationContext";
 import { useTransacoes } from "@/context/TransacoesContext";
 import { useMetas } from "@/context/MetasContext";
 import { SeletorJanelaEvolucao } from "@/components/common/SeletorJanelaEvolucao";
 
 type Props = {
   filtrosParaQuery: FiltrosTransacao;
+  /** Barra de filtros completa (banco/categoria/período), montada pela tela. */
+  barraFiltros: ReactNode;
+  possuiFiltrosAtivos: boolean;
+  periodoAtivo: PeriodoPreset;
+  onDefinirPeriodoPreset: (preset: PeriodoPreset) => void;
 };
+
+// Atalhos de período no topo do cartão (os demais — hoje e personalizado —
+// ficam em "Filtros").
+const ATALHOS_PERIODO: { preset: PeriodoPreset; rotulo: string }[] = [
+  { preset: "esteMes", rotulo: "Este mês" },
+  { preset: "7dias", rotulo: "7 dias" },
+  { preset: "tudo", rotulo: "Tudo" },
+];
+
+// Quantas categorias a legenda mostra antes do "Ver mais".
+const LIMITE_LEGENDA = 5;
 
 type FatiaExibicao = { nome: string; cor: string; valor: number; percentual: number };
 
@@ -45,19 +64,25 @@ function useFatiasComOffset(fatias: FatiaExibicao[]) {
     let offsetAcumulado = 0;
     return fatias.map((fatia) => {
       const dash = (fatia.percentual / 100) * CIRCUMFERENCE;
-      const resultado = { ...fatia, dashArray: `${dash} ${CIRCUMFERENCE - dash}`, dashOffset: -offsetAcumulado };
+      const resultado = { ...fatia, dash, dashOffset: -offsetAcumulado };
       offsetAcumulado += dash;
       return resultado;
     });
   }, [fatias]);
 }
 
-function AnaliseGraficaBase({ filtrosParaQuery }: Props) {
+function AnaliseGraficaBase({
+  filtrosParaQuery,
+  barraFiltros,
+  possuiFiltrosAtivos,
+  periodoAtivo,
+  onDefinirPeriodoPreset,
+}: Props) {
   const colors = useThemeColors();
   const { width } = useWindowDimensions();
   const isSmallDevice = width < 375;
 
-  const { navigate } = useNavigation();
+  const { navigate } = useNavegacaoAcoes();
   // Gatilhos de recarga: transação criada/editada/excluída (versaoDados)
   // e metas recarregadas (o card de métricas mostra a de maior progresso).
   const { versaoDados } = useTransacoes();
@@ -190,6 +215,31 @@ function AnaliseGraficaBase({ filtrosParaQuery }: Props) {
   const fatiasComOffset = useFatiasComOffset(fatias);
   const totalFormatado = FormatToCurrency(totalGastos);
 
+  // Pizza "se desenha" e legenda cresce sempre que as fatias mudam
+  // (primeira carga, troca de período/filtro). O progresso 0→1 é lido
+  // no JS (listener) porque strokeDasharray do SVG não anima pelo
+  // Animated — são ~50 quadros curtos de um SVG pequeno.
+  const progressoPizza = useProgressoEntrada(fatias, 900, 150);
+  const [p, setP] = useState(0);
+  useEffect(() => {
+    const id = progressoPizza.addListener(({ value }) => setP(value));
+    return () => progressoPizza.removeListener(id);
+  }, [progressoPizza]);
+
+  // Legenda: só as LIMITE_LEGENDA maiores; o resto atrás de "Ver mais".
+  // Recolhe de novo quando o filtro muda (lista nova = começa enxuta).
+  const [legendaExpandida, setLegendaExpandida] = useState(false);
+  const [filtrosDaLegenda, setFiltrosDaLegenda] = useState(filtrosParaQuery);
+  if (filtrosDaLegenda !== filtrosParaQuery) {
+    setFiltrosDaLegenda(filtrosParaQuery);
+    setLegendaExpandida(false);
+  }
+  const fatiasVisiveis = legendaExpandida ? fatias : fatias.slice(0, LIMITE_LEGENDA);
+  const fatiasEscondidas = fatias.length - LIMITE_LEGENDA;
+  const maiorPercentual = fatias[0]?.percentual ?? 100;
+
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+
   return (
     <View className="bg-card-background border border-lines-divisions rounded-xl p-4">
       <View className="flex-row justify-between items-center mb-1">
@@ -209,15 +259,64 @@ function AnaliseGraficaBase({ filtrosParaQuery }: Props) {
         </Pressable>
       </View>
 
+      {/* Atalhos de período + "Filtros" (banco/categoria/personalizado).
+          Substituem a barra de filtros que ficava solta na Home. */}
+      <View className="flex-row items-center gap-1.5 mt-3">
+        {ATALHOS_PERIODO.map((atalho) => {
+          const ativo = periodoAtivo === atalho.preset;
+          return (
+            <Pressable
+              key={atalho.preset}
+              onPress={() => onDefinirPeriodoPreset(atalho.preset)}
+              style={
+                ativo
+                  ? { backgroundColor: `${colors["active-icon"]}2E`, borderColor: colors["active-icon"] }
+                  : { borderColor: colors["input-border"] }
+              }
+              className={`px-3 py-1 rounded-full border active:opacity-60 ${ativo ? "" : "bg-input-background"}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: ativo }}
+            >
+              <Text
+                style={{ fontSize: actionTextSize, color: ativo ? colors["active-icon"] : colors["second-text"] }}
+                className="font-Inter-Medium"
+              >
+                {atalho.rotulo}
+              </Text>
+            </Pressable>
+          );
+        })}
+        <View className="flex-1" />
+        <Pressable
+          onPress={() => setFiltrosAbertos((aberto) => !aberto)}
+          style={filtrosAbertos || possuiFiltrosAtivos ? { borderColor: colors["active-icon"] } : undefined}
+          className="flex-row items-center gap-1 px-2.5 py-1 rounded-full border border-input-border bg-input-background active:opacity-60"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: filtrosAbertos }}
+          accessibilityLabel="Mais filtros"
+        >
+          <Ionicons name="options-outline" size={14} color={colors["active-icon"]} />
+          <Text style={{ fontSize: actionTextSize }} className="text-active-icon font-Inter-Medium">
+            Filtros
+          </Text>
+        </Pressable>
+      </View>
+
+      {filtrosAbertos && (
+        <EntradaAnimada deslocamento={-6}>
+          <View className="mt-3">{barraFiltros}</View>
+        </EntradaAnimada>
+      )}
+
       {/* GASTOS POR CATEGORIA */}
-      <View className="mt-3 mb-4">
+      <View className="mt-4 mb-4">
         <Text style={{ fontSize: sectionTitleSize }} className="text-main-text font-Inter-Medium mb-3">
           Gastos por categoria
         </Text>
 
-        {carregandoCategoria ? (
+        {carregandoCategoria && fatias.length === 0 ? (
           <View className="items-center py-6">
-            <ActivityIndicator color={colors["active-icon"]} />
+            <Carregando />
           </View>
         ) : fatias.length === 0 ? (
           <View className="items-center py-4">
@@ -242,19 +341,24 @@ function AnaliseGraficaBase({ filtrosParaQuery }: Props) {
                   strokeWidth={STROKE_WIDTH}
                   fill="none"
                 />
-                {fatiasComOffset.map((fatia, index) => (
-                  <Circle
-                    key={`${fatia.nome}-${index}`}
-                    cx={VIEWBOX_SIZE / 2}
-                    cy={VIEWBOX_SIZE / 2}
-                    r={RADIUS}
-                    stroke={fatia.cor}
-                    strokeWidth={STROKE_WIDTH}
-                    strokeDasharray={fatia.dashArray}
-                    strokeDashoffset={fatia.dashOffset}
-                    fill="none"
-                  />
-                ))}
+                {fatiasComOffset.map((fatia, index) => {
+                  // Cada fatia cresce de 0 até o tamanho final, e todas
+                  // "giram" juntas do início do círculo até a posição.
+                  const dash = fatia.dash * p;
+                  return (
+                    <Circle
+                      key={`${fatia.nome}-${index}`}
+                      cx={VIEWBOX_SIZE / 2}
+                      cy={VIEWBOX_SIZE / 2}
+                      r={RADIUS}
+                      stroke={fatia.cor}
+                      strokeWidth={STROKE_WIDTH}
+                      strokeDasharray={`${dash} ${CIRCUMFERENCE - dash}`}
+                      strokeDashoffset={fatia.dashOffset * p}
+                      fill="none"
+                    />
+                  );
+                })}
               </Svg>
               <View className="absolute items-center justify-center px-1">
                 <Text style={{ fontSize: centerValueSize }} className="text-main-text font-Inter-SemiBold" numberOfLines={1}>
@@ -267,19 +371,50 @@ function AnaliseGraficaBase({ filtrosParaQuery }: Props) {
             </View>
 
             <View className={isSmallDevice ? "w-full gap-2" : "flex-1 gap-2"}>
-              {fatias.map((fatia) => (
-                <View key={fatia.nome} className="flex-row justify-between items-center">
-                  <View className="flex-row items-center gap-1.5 flex-shrink">
-                    <View style={{ width: 8, height: 8, backgroundColor: fatia.cor }} className="rounded-sm" />
-                    <Text style={{ fontSize: legendTextSize }} className="text-main-text" numberOfLines={1}>
-                      {fatia.nome}
+              {fatiasVisiveis.map((fatia, index) => (
+                <EntradaAnimada key={fatia.nome} atraso={index >= LIMITE_LEGENDA ? (index - LIMITE_LEGENDA) * 40 : 0} deslocamento={4}>
+                  <View className="flex-row justify-between items-center gap-2">
+                    <View className="flex-row items-center gap-1.5" style={{ width: "42%" }}>
+                      <View style={{ width: 8, height: 8, backgroundColor: fatia.cor }} className="rounded-sm" />
+                      <Text style={{ fontSize: legendTextSize }} className="text-main-text flex-shrink" numberOfLines={1}>
+                        {fatia.nome}
+                      </Text>
+                    </View>
+                    {/* Barrinha proporcional à maior categoria. */}
+                    <View className="flex-1 h-1 rounded-full bg-lines-divisions overflow-hidden">
+                      <View
+                        style={{
+                          width: `${(fatia.percentual / maiorPercentual) * 100 * p}%`,
+                          backgroundColor: fatia.cor,
+                        }}
+                        className="h-full rounded-full"
+                      />
+                    </View>
+                    <Text style={{ fontSize: legendTextSize, width: 30 }} className="text-second-text text-right">
+                      {fatia.percentual.toFixed(0)}%
                     </Text>
                   </View>
-                  <Text style={{ fontSize: legendTextSize }} className="text-second-text">
-                    {fatia.percentual.toFixed(0)}%
-                  </Text>
-                </View>
+                </EntradaAnimada>
               ))}
+
+              {fatiasEscondidas > 0 && (
+                <Pressable
+                  onPress={() => setLegendaExpandida((v) => !v)}
+                  hitSlop={8}
+                  className="self-start mt-1 flex-row items-center gap-1 active:opacity-60"
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: legendaExpandida }}
+                >
+                  <Text style={{ fontSize: actionTextSize }} className="text-active-icon font-Inter-Medium">
+                    {legendaExpandida ? "Ver menos" : `Ver mais (+${fatiasEscondidas})`}
+                  </Text>
+                  <Ionicons
+                    name={legendaExpandida ? "chevron-up" : "chevron-down"}
+                    size={13}
+                    color={colors["active-icon"]}
+                  />
+                </Pressable>
+              )}
             </View>
           </View>
         )}
@@ -297,7 +432,7 @@ function AnaliseGraficaBase({ filtrosParaQuery }: Props) {
 
         {carregandoEvolucao ? (
           <View className="items-center py-6">
-            <ActivityIndicator color={colors["active-icon"]} />
+            <Carregando />
           </View>
         ) : evolucao.every((p) => p.valor === 0) ? (
           <View className="items-center py-4">

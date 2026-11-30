@@ -2,7 +2,7 @@ import { moderateScale } from "@/utils/scale";
 import { View, Text } from "react-native";
 import { memo } from "react";
 import { MenuItem } from "./MenuItem";
-import { useNavigation } from "@/context/NavigationContext";
+import { useNavegacaoAcoes } from "@/context/NavigationContext";
 import { useCategorias } from "@/context/CategoriasContext";
 
 /**
@@ -10,14 +10,17 @@ import { useCategorias } from "@/context/CategoriasContext";
  * acessível pelo "Nova categoria" no seletor).
  */
 function OrganizacaoBase() {
-  const { navigate } = useNavigation();
+  const { navigate } = useNavegacaoAcoes();
   const { personalizadas } = useCategorias();
 
   const qtdCategorias = personalizadas.filter((c) => !c.arquivada).length;
 
   return (
     <View className="bg-card-background border border-lines-divisions rounded-xl p-4">
-      <Text style={{ fontSize: moderateScale(15) }} className="text-main-text font-Inter-Medium mb-1">
+      <Text
+        style={{ fontSize: moderateScale(15) }}
+        className="text-main-text font-Inter-Medium mb-1"
+      >
         Organização
       </Text>
       <MenuItem

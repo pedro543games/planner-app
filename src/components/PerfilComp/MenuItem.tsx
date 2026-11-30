@@ -1,13 +1,15 @@
 import { useThemeColors } from "@/theme/useThemeColors";
 import { moderateScale } from "@/utils/scale";
 import { Ionicons } from "@expo/vector-icons";
-import { View, Text, Pressable, Switch } from "react-native";
+import { View, Text, Pressable } from "react-native";
+import { Interruptor } from "@/components/common/Interruptor";
 import { memo } from "react";
 
 type MenuItemProps = {
   icone: keyof typeof Ionicons.glyphMap;
   titulo: string;
-  subtitulo: string;
+  /** Opcional: itens autoexplicativos ("Política de privacidade") ficam só com o título. */
+  subtitulo?: string;
   isLast?: boolean;
   destructive?: boolean;
   onPress?: () => void;
@@ -19,6 +21,8 @@ type MenuItemProps = {
   // (ex.: "Aparência: Tema escuro", "Idioma: Português") e não abrem
   // nada ao toque. Ignorado se for toggle ou se houver onPress.
   somenteLeitura?: boolean;
+  /** Ícone no lugar da seta ">" — ex: "open-outline" para link externo. */
+  iconeDireita?: keyof typeof Ionicons.glyphMap;
 };
 
 function MenuItemBase({
@@ -31,6 +35,7 @@ function MenuItemBase({
   toggleValue,
   onToggleChange,
   somenteLeitura = false,
+  iconeDireita = "chevron-forward",
 }: MenuItemProps) {
   const colors = useThemeColors();
   const tituloSize = moderateScale(14);
@@ -39,7 +44,9 @@ function MenuItemBase({
   const isToggle = toggleValue !== undefined;
   const isSomenteLeitura = somenteLeitura && !isToggle && !onPress;
   const iconColor = destructive ? colors["error-color"] : colors["active-icon"];
-  const iconBg = destructive ? `${colors["error-color"]}22` : `${colors["active-icon"]}22`;
+  const iconBg = destructive
+    ? `${colors["error-color"]}22`
+    : `${colors["active-icon"]}22`;
 
   const content = (
     <View
@@ -55,31 +62,39 @@ function MenuItemBase({
       <View className="flex-1">
         <Text
           style={{ fontSize: tituloSize }}
-          className={destructive ? "text-error-color font-Inter-Medium" : "text-main-text font-Inter-Medium"}
+          className={
+            destructive
+              ? "text-error-color font-Inter-Medium"
+              : "text-main-text font-Inter-Medium"
+          }
           numberOfLines={1}
         >
           {titulo}
         </Text>
-        <Text style={{ fontSize: subtituloSize }} className="text-desactived-text" numberOfLines={1}>
-          {subtitulo}
-        </Text>
+        {subtitulo ? (
+          <Text
+            style={{ fontSize: subtituloSize }}
+            className="text-desactived-text"
+            numberOfLines={1}
+          >
+            {subtitulo}
+          </Text>
+        ) : null}
       </View>
 
       {isToggle ? (
-        <Switch
-          value={toggleValue}
-          onValueChange={onToggleChange}
-          trackColor={{ false: colors["lines-divisions"], true: colors["active-icon"] }}
-          thumbColor="#fff"
+        <Interruptor
+          valor={!!toggleValue}
+          onAlternar={(v) => onToggleChange?.(v)}
         />
       ) : isSomenteLeitura ? null : (
-        <Ionicons name="chevron-forward" color={colors["second-text"]} size={16} />
+        <Ionicons name={iconeDireita} color={colors["second-text"]} size={16} />
       )}
     </View>
   );
 
   if (isToggle || isSomenteLeitura) {
-    // Toggle: o próprio Switch já é a área de toque.
+    // Toggle: o próprio Interruptor já é a área de toque.
     // Somente leitura: não há ação nenhuma — não embrulha em Pressable
     // nem anuncia como botão para leitores de tela.
     return content;

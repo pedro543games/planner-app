@@ -47,7 +47,10 @@ function SeletorTaxaReferenciaBase({ onSelecionar, valorAtual }: Props) {
 
   return (
     <View className="flex-1">
-      <Text style={{ fontSize: rotuloSize }} className="text-second-text mb-1.5">
+      <Text
+        style={{ fontSize: rotuloSize }}
+        className="text-second-text mb-1.5"
+      >
         Usar taxa de referência
       </Text>
 
@@ -70,20 +73,29 @@ function SeletorTaxaReferenciaBase({ onSelecionar, valorAtual }: Props) {
             >
               {rotuloTrigger}
             </Text>
-            <Ionicons name="chevron-down" color={colors["active-icon"]} size={16} style={{ flexShrink: 0 }} />
+            <Ionicons
+              name="chevron-down"
+              color={colors["active-icon"]}
+              size={16}
+              style={{ flexShrink: 0 }}
+            />
           </Pressable>
         )}
       >
         {({ fechar }) => (
           <View className="py-1">
             {carregando && taxas.length === 0 ? (
-              <Text style={{ fontSize: itemTextSize }} className="text-second-text px-3 py-3">
+              <Text
+                style={{ fontSize: itemTextSize }}
+                className="text-second-text px-3 py-3"
+              >
                 Carregando taxas...
               </Text>
             ) : (
               taxas.map((taxa, index) => {
                 const ativa =
-                  valorAtual !== undefined && Math.abs(valorAtual - taxa.valorAnualPct) < 0.005;
+                  valorAtual !== undefined &&
+                  Math.abs(valorAtual - taxa.valorAnualPct) < 0.005;
                 return (
                   <Pressable
                     key={taxa.codigo}
@@ -92,7 +104,9 @@ function SeletorTaxaReferenciaBase({ onSelecionar, valorAtual }: Props) {
                       fechar();
                     }}
                     className={`px-3 py-2.5 flex-row items-center justify-between active:bg-input-background ${
-                      index < taxas.length - 1 ? "border-b border-lines-divisions/50" : ""
+                      index < taxas.length - 1
+                        ? "border-b border-lines-divisions/50"
+                        : ""
                     }`}
                     accessibilityRole="button"
                     accessibilityLabel={`${taxa.nome}: ${formatarPct(taxa.valorAnualPct)} ao ano`}
@@ -100,15 +114,28 @@ function SeletorTaxaReferenciaBase({ onSelecionar, valorAtual }: Props) {
                     <View className="flex-1 mr-2">
                       <Text
                         style={{ fontSize: itemTextSize }}
-                        className={ativa ? "text-active-icon font-Inter-Medium" : "text-main-text"}
+                        className={
+                          ativa
+                            ? "text-active-icon font-Inter-Medium"
+                            : "text-main-text"
+                        }
                       >
                         {taxa.nome}
                       </Text>
-                      <Text style={{ fontSize: rotuloSize }} className="text-desactived-text">
+                      <Text
+                        style={{ fontSize: rotuloSize }}
+                        className="text-desactived-text"
+                      >
                         {formatarPct(taxa.valorAnualPct)} a.a.
                       </Text>
                     </View>
-                    {ativa && <Ionicons name="checkmark" color={colors["active-icon"]} size={16} />}
+                    {ativa && (
+                      <Ionicons
+                        name="checkmark"
+                        color={colors["active-icon"]}
+                        size={16}
+                      />
+                    )}
                   </Pressable>
                 );
               })

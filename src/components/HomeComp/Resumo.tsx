@@ -6,10 +6,10 @@ import { FormatToCurrency } from "@/utils/formatNumber";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { Sparkline } from "@/components/HomeComp/Sparkline";
 import { BancosConectados, BancoComSaldo } from "@/components/HomeComp/BancosConectados";
-import { useNavigation } from "@/context/NavigationContext";
 import { useTransacoes } from "@/context/TransacoesContext";
 import { useContas } from "@/context/ContasContext";
 import { calcularSaldoAcumuladoAte, listarSerieSaldoDiario } from "@/database/queries";
+import { ValorAnimado } from "@/components/common/animacoes";
 
 const DIAS_SPARKLINE = 30;
 
@@ -33,7 +33,6 @@ function ResumoBase() {
   const subtilte = moderateScale(12);
 
   const [visible, setVisible] = useState(true);
-  const { navigate } = useNavigation();
   // Sobe a cada transação criada/editada/excluída — refaz saldo e
   // sparkline sem precisar sair e voltar para a Home.
   const { versaoDados } = useTransacoes();
@@ -84,10 +83,6 @@ function ResumoBase() {
     setVisible((prev) => !prev);
   }, []);
 
-  const handleImportarExtrato = useCallback(() => {
-    navigate("importarExtrato");
-  }, [navigate]);
-
   const handleAlternarBanco = useCallback((bancoId: string) => {
     setBancosSelecionados((prev) =>
       prev.includes(bancoId) ? prev.filter((id) => id !== bancoId) : [...prev, bancoId]
@@ -128,61 +123,68 @@ function ResumoBase() {
     cor: c.cor,
   }));
 
-  const saldoFormatado = FormatToCurrency(saldoAtual);
-  const saldoExibido = visible ? saldoFormatado : maskCurrency(saldoFormatado);
+  // Máscara com o mesmo "formato" do valor real (R$ •.•••,••).
+  const saldoMascarado = maskCurrency(FormatToCurrency(saldoAtual));
 
   return (
     <View className="bg-card-background border border-lines-divisions rounded-xl">
       {/* Header */}
-      <View className="pl-5 py-1.5 pr-2 flex-row justify-between items-center">
-        <View className="flex-row items-center gap-2">
-          <Text style={{ fontSize: subtilte }} className="text-main-text font-Inter-Medium">
-            Saldo total consolidado
-          </Text>
-          <Pressable
-            onPress={handleToggleVisible}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel={visible ? "Ocultar saldo" : "Mostrar saldo"}
-          >
-            <Ionicons name={visible ? "eye-off" : "eye"} color={colors["main-text"]} size={10} />
-          </Pressable>
-        </View>
-        <View className="flex-row items-center">
+      <View className="px-4 pt-3.5 flex-row items-center gap-2">
+        <Text style={{ fontSize: subtilte }} className="text-second-text font-Inter-Medium">
+          Saldo total consolidado
+        </Text>
+        {/* Olho: ícone maior e área de toque própria (antes 10px). O
+            "importar extrato" saiu daqui — já está no menu do "+". */}
         <Pressable
-          onPress={handleImportarExtrato}
-          className="p-2 active:opacity-60"
-          hitSlop={12}
+          onPress={handleToggleVisible}
+          hitSlop={10}
+          className="w-[26px] h-[26px] rounded-full bg-input-background items-center justify-center active:opacity-60"
           accessibilityRole="button"
-          accessibilityLabel="Importar extrato"
+          accessibilityLabel={visible ? "Ocultar saldo" : "Mostrar saldo"}
         >
-          <Ionicons name="document-attach-outline" color={colors["second-text"]} size={20} />
+          <Ionicons name={visible ? "eye-outline" : "eye-off-outline"} color={colors["second-text"]} size={15} />
         </Pressable>
-        </View>
       </View>
 
       {/* Body */}
-      <View className="px-4 pb-4">
+      <View className="px-4 pb-4 pt-1.5">
         <View className="flex-row items-start justify-between">
           <View className="flex-1 pr-2">
-            <Text
-              style={{ fontSize: title, letterSpacing: title * -0.04 }}
-              className="text-main-text font-Inter-Bold"
-              numberOfLines={1}
-            >
-              {carregando ? "···" : saldoExibido}
-            </Text>
+            {carregando ? (
+              <Text style={{ fontSize: title, letterSpacing: title * -0.04 }} className="text-main-text font-Inter-Bold">
+                ···
+              </Text>
+            ) : (
+              // Conta de 0 até o saldo ao aparecer, e do valor anterior até o
+              // novo quando o saldo muda. Oculto: só a máscara, sem animar.
+              <ValorAnimado
+                valor={saldoAtual}
+                formatar={FormatToCurrency}
+                mascarado={!visible}
+                textoMascarado={saldoMascarado}
+                style={{ fontSize: title, letterSpacing: title * -0.04 }}
+                className="text-main-text font-Inter-Bold"
+                numberOfLines={1}
+              />
+            )}
 
             {variacaoPercentual !== null && (
-              <View className="flex-row items-center gap-1.5 mt-1">
+              // Variação como etiqueta: fundo da cor (verde/vermelho) bem
+              // suave + ícone de tendência.
+              <View
+                style={{ backgroundColor: `${variacaoPercentual >= 0 ? colors["sucess-color"] : colors["error-color"]}26` }}
+                className="flex-row items-center gap-1 self-start mt-2 px-2 py-0.5 rounded-full"
+              >
+                <Ionicons
+                  name={variacaoPercentual >= 0 ? "trending-up" : "trending-down"}
+                  size={13}
+                  color={variacaoPercentual >= 0 ? colors["sucess-color"] : colors["error-color"]}
+                />
                 <Text
-                  style={{ fontSize: subtilte }}
-                  className={variacaoPercentual >= 0 ? "text-sucess-color font-Inter-SemiBold" : "text-error-color font-Inter-SemiBold"}
+                  style={{ fontSize: moderateScale(11), color: variacaoPercentual >= 0 ? colors["sucess-color"] : colors["error-color"] }}
+                  className="font-Inter-SemiBold"
                 >
-                  {visible ? `${variacaoPercentual >= 0 ? "+" : ""}${variacaoPercentual}%` : "••%"}
-                </Text>
-                <Text style={{ fontSize: subtilte }} className="text-second-text">
-                  em relação ao mês anterior
+                  {visible ? `${variacaoPercentual >= 0 ? "+" : ""}${variacaoPercentual}%` : "••%"} vs mês anterior
                 </Text>
               </View>
             )}

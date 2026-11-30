@@ -1,6 +1,8 @@
 import { moderateScale } from "@/utils/scale";
 import { Ionicons } from "@expo/vector-icons";
 import { Text, ScrollView, Pressable } from "react-native";
+import { useIsTemaClaro } from "@/theme/useThemeColors";
+import { corLegivelNoTema } from "@/utils/contrasteCor";
 import { memo } from "react";
 
 export type BancoComSaldo = {
@@ -19,6 +21,7 @@ type Props = {
 
 function BancosConectadosBase({ bancos, bancosSelecionados, onAlternarBanco }: Props) {
   const chipTextSize = moderateScale(12);
+  const temaClaro = useIsTemaClaro();
 
   if (bancos.length === 0) return null;
 
@@ -50,11 +53,11 @@ function BancosConectadosBase({ bancos, bancosSelecionados, onAlternarBanco }: P
             accessibilityLabel={`${banco.nome}, ${ativo ? "incluído no resumo" : "excluído do resumo"}. Toque para alternar.`}
           >
             {banco.sigla ? (
-              <Text style={{ color: banco.cor, fontSize: 11 }} className="font-Inter-Bold">
+              <Text style={{ color: corLegivelNoTema(banco.cor, temaClaro), fontSize: 11 }} className="font-Inter-Bold">
                 {banco.sigla}
               </Text>
             ) : (
-              <Ionicons name={banco.icone ?? "business-outline"} color={banco.cor} size={13} />
+              <Ionicons name={banco.icone ?? "business-outline"} color={corLegivelNoTema(banco.cor, temaClaro)} size={13} />
             )}
             <Text style={{ fontSize: chipTextSize }} className="text-main-text font-Inter-Medium">
               {banco.nome}

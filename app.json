@@ -2,7 +2,7 @@
   "expo": {
     "name": "Unify",
     "slug": "Unify",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "unify",
@@ -69,7 +69,6 @@
           "faceIDPermission": "O Unify usa o Face ID para proteger o acesso aos seus dados financeiros."
         }
       ],
-      "@react-native-community/datetimepicker",
       "expo-sharing",
       [
         "expo-image-picker",

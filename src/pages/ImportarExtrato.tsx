@@ -1,4 +1,5 @@
-import { ScrollView, Text, View, Pressable, ActivityIndicator, TextInput } from "react-native";
+import { ScrollView, Text, View, Pressable, TextInput } from "react-native";
+import { Carregando } from "@/components/common/Carregando";
 import { useCallback, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useThemeColors } from "@/theme/useThemeColors";
@@ -6,11 +7,12 @@ import { moderateScale } from "@/utils/scale";
 
 import { useImportacaoCsv } from "@/hooks/useImportacaoCsv";
 import { SeletorBancoManual } from "@/components/ImportacaoComp/SeletorBancoManual";
-import { PreviewImportacao } from "@/components/ImportacaoComp/PreviewImportacao";
+import { PreviewImportacao, BarraImportacao } from "@/components/ImportacaoComp/PreviewImportacao";
+import { EscolherArquivo, EtapasImportacao } from "@/components/ImportacaoComp/EscolherArquivo";
 import { ImportacaoConcluida } from "@/components/ImportacaoComp/ImportacaoConcluida";
 import { CabecalhoTela } from "@/components/common/CabecalhoTela";
 import { SeloConta } from "@/components/ContasComp/SeletorConta";
-import { useNavigation } from "@/context/NavigationContext";
+import { useNavegacaoAcoes } from "@/context/NavigationContext";
 import { useDialogo } from "@/context/DialogoContext";
 import { useContas } from "@/context/ContasContext";
 import { ID_OFX_SEM_CONTA } from "@/database/parsers/OfxParser";
@@ -21,7 +23,7 @@ export function ImportarExtrato() {
   const emptySubtitleSize = moderateScale(12);
   const buttonTextSize = moderateScale(14);
 
-  const { goBack, navigate } = useNavigation();
+  const { goBack, navigate } = useNavegacaoAcoes();
   const { contasAtivas, obterConta, criarConta } = useContas();
   const { avisar } = useDialogo();
 
@@ -58,12 +60,22 @@ export function ImportarExtrato() {
     }
   }, [criandoConta, nomeNovaConta, criarConta, selecionarContaDoOfx, avisar]);
 
+  // Barra de etapas: escolher (até ler o arquivo), revisar (prévia e
+  // salvando) e pronto.
+  const etapa: 0 | 1 | 2 =
+    estado.fase === "concluido"
+      ? 2
+      : estado.fase === "preview" || estado.fase === "salvando" || estado.fase === "verificando_duplicatas"
+        ? 1
+        : 0;
+  const naRevisao = estado.fase === "preview";
+
   const carregando = (texto: string) => (
     <View
       style={{ backgroundColor: colors["card-background"], borderColor: colors["lines-divisions"] }}
       className="border rounded-xl p-8 items-center"
     >
-      <ActivityIndicator color={colors["active-icon"]} size="large" />
+      <Carregando tamanho="grande" />
       <Text style={{ fontSize: emptySubtitleSize, color: colors["desactived-text"] }} className="mt-3">
         {texto}
       </Text>
@@ -71,41 +83,28 @@ export function ImportarExtrato() {
   );
 
   return (
-    <ScrollView className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
+    <View className="flex-1">
+    <ScrollView
+      className="flex-1"
+      showsVerticalScrollIndicator={false}
+      // Na revisão, espaço para a barra fixa de "Importar" não cobrir a lista.
+      contentContainerStyle={{ paddingBottom: naRevisao ? 90 : 40 }}
+    >
       <View className="flex-col gap-4">
-        <CabecalhoTela titulo="Importar extrato" subtitulo="Traga seus dados bancários para o Unify em segundos." />
+        <CabecalhoTela
+          titulo={etapa === 1 ? "Revisar extrato" : etapa === 2 ? "Importação pronta" : "Importar extrato"}
+          subtitulo={
+            etapa === 1
+              ? "Confira, ajuste o que precisar e importe."
+              : etapa === 2
+                ? undefined
+                : "Traga as transações do seu banco em segundos."
+          }
+        />
+        <EtapasImportacao etapa={etapa} />
 
-        {/* ESTADO: OCIOSO */}
-        {estado.fase === "ocioso" && (
-          <View
-            style={{ backgroundColor: colors["card-background"], borderColor: colors["input-border"] }}
-            className="border border-dashed rounded-xl p-8 items-center"
-          >
-            <View
-              style={{ backgroundColor: `${colors["active-icon"]}26` }}
-              className="w-16 h-16 rounded-full items-center justify-center mb-4"
-            >
-              <Ionicons name="document-attach-outline" color={colors["active-icon"]} size={30} />
-            </View>
-            <Text style={{ fontSize: emptyTitleSize, color: colors["main-text"] }} className="font-Inter-Medium mb-1 text-center">
-              Nenhum arquivo selecionado
-            </Text>
-            <Text style={{ fontSize: emptySubtitleSize, color: colors["desactived-text"] }} className="text-center mb-5">
-              CSV do Nubank, Inter ou Banco do Brasil — ou OFX de qualquer banco (Itaú, Bradesco, Caixa, Santander...).
-            </Text>
-            <Pressable
-              onPress={selecionarArquivo}
-              style={{ backgroundColor: colors["active-icon"] }}
-              className="px-6 py-3 rounded-xl active:opacity-80"
-              accessibilityRole="button"
-              accessibilityLabel="Selecionar arquivo de extrato"
-            >
-              <Text style={{ fontSize: buttonTextSize }} className="text-white font-Inter-SemiBold">
-                Selecionar arquivo
-              </Text>
-            </Pressable>
-          </View>
-        )}
+        {/* ETAPA 1: escolher o arquivo (com o guia de cada banco) */}
+        {estado.fase === "ocioso" && <EscolherArquivo onSelecionarArquivo={selecionarArquivo} />}
 
         {estado.fase === "lendo_arquivo" && carregando("Lendo arquivo...")}
 
@@ -204,9 +203,6 @@ export function ImportarExtrato() {
             onDefinirCategoria={definirCategoriaNoPreview}
             onDefinirVinculoMeta={definirVinculoMeta}
             onRemoverVinculoMeta={removerVinculoMeta}
-            onConfirmar={confirmarImportacao}
-            onCancelar={reiniciar}
-            salvando={false}
           />
         )}
 
@@ -219,6 +215,7 @@ export function ImportarExtrato() {
             totalVinculadasMeta={estado.totalVinculadasMeta}
             totalDuplicadasIgnoradas={estado.totalDuplicadasIgnoradas}
             onRevisarSemCategoria={() => navigate("transations", { transacoesSemCategoria: true })}
+            onVerTransacoes={() => navigate("transations")}
             onVoltarInicio={goBack}
             onImportarOutro={reiniciar}
           />
@@ -251,6 +248,15 @@ export function ImportarExtrato() {
         )}
       </View>
     </ScrollView>
+
+      {naRevisao && (
+        <BarraImportacao
+          totalSelecionadas={estado.transacoes.length - estado.transacoesExcluidas.size}
+          onConfirmar={confirmarImportacao}
+          onCancelar={reiniciar}
+        />
+      )}
+    </View>
   );
 
   /** Nome exibido no topo do preview: o banco do CSV ou "Arquivo OFX (<conta>)". */

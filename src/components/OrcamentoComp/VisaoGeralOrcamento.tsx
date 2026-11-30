@@ -1,321 +1,237 @@
+import { memo, useEffect, useState } from "react";
+import { Animated, Pressable, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useThemeColors } from "@/theme/useThemeColors";
 import { moderateScale } from "@/utils/scale";
 import { FormatToCurrency } from "@/utils/formatNumber";
-import { Ionicons } from "@expo/vector-icons";
-import { View, Text, Pressable, ActivityIndicator } from "react-native";
-import Svg, { Circle } from "react-native-svg";
-import { memo, useEffect, useMemo, useState } from "react";
-import { SeletorMesAno } from "@/components/common/SeletorMesAno";
+import { Carregando } from "@/components/common/Carregando";
+import {
+  ValorAnimado,
+  useProgressoEntrada,
+} from "@/components/common/animacoes";
 import { obterResumoPrevistoDoMes } from "@/database/orcamentoQueries";
 import { calcularResumoReceitasDespesas } from "@/database/queries";
+import { somarCompromissosNaoPagosNoPeriodo } from "@/database/compromissosQueries";
 import { useTransacoes } from "@/context/TransacoesContext";
-
-const RADIUS = 60;
-const STROKE_WIDTH = 18;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
-const VIEWBOX_SIZE = 140;
-const DONUT_SIZE = 190;
-
-type FatiaResumo = {
-  label: string;
-  valor: number;
-  percentual: number;
-  cor: string;
-};
+import { useCompromissos } from "@/context/CompromissosContext";
 
 type Props = {
   anoExibido: number;
   mesExibido: number; // 0-11
-  onSelecionarMesAno: (ano: number, mes: number) => void;
-  onDefinirLimite?: () => void;
+  onAbrirRecorrencias: () => void;
 };
 
-function useFatiasComOffset(fatias: FatiaResumo[]) {
-  return useMemo(() => {
-    let offsetAcumulado = 0;
-    return fatias.map((fatia) => {
-      const dash = (fatia.percentual / 100) * CIRCUMFERENCE;
-      const resultado = { ...fatia, dashArray: `${dash} ${CIRCUMFERENCE - dash}`, dashOffset: -offsetAcumulado };
-      offsetAcumulado += dash;
-      return resultado;
-    });
-  }, [fatias]);
-}
+type Dados = {
+  receitaPrevista: number;
+  despesaPrevista: number;
+  receitaRealizada: number;
+  despesaRealizada: number;
+  aVencer: number;
+};
 
-function VisaoGeralOrcamentoBase({ anoExibido, mesExibido, onSelecionarMesAno, onDefinirLimite }: Props) {
+/**
+ * "Previsto vs realizado" do mês — substitui o antigo donut, que
+ * empilhava despesa prevista e realizada sobre a receita como se
+ * somassem (e pintava a despesa prevista de verde).
+ *
+ * Destaque: sobra prevista = receitas previstas − despesas previstas
+ * (das recorrências; o mesmo "Disponível previsto" de antes).
+ * Duas barras:
+ *  - Receitas: realizado contra previsto;
+ *  - Despesas: realizado + a vencer (compromissos não pagos do mês, parte
+ *    clara da barra) contra previsto.
+ * Se o realizado passa do previsto, a barra usa o maior dos dois como
+ * escala, para o excesso aparecer.
+ */
+function VisaoGeralOrcamentoBase({
+  anoExibido,
+  mesExibido,
+  onAbrirRecorrencias,
+}: Props) {
   const colors = useThemeColors();
-  // Recarrega quando uma transação é criada/editada/excluída sem
-  // trocar de tela (ex: pelo "+" do footer).
   const { versaoDados } = useTransacoes();
-  const cardTitleSize = moderateScale(15);
-  const centerValueSize = moderateScale(19);
-  const centerLabelSize = moderateScale(11);
-  const centerPercentSize = moderateScale(13);
-  const legendLabelSize = moderateScale(12);
-  const legendValueSize = moderateScale(14);
-  const legendPercentSize = moderateScale(12);
-  const avisoTextSize = moderateScale(12);
-  const avisoSubtextSize = moderateScale(11);
-  const buttonTextSize = moderateScale(12);
-
-  const [dados, setDados] = useState<{
-    receitasPrevistas: number;
-    despesasPrevistas: number;
-    saldoPrevisto: number;
-    despesasRealizadas: number;
-  } | null>(null);
-  const [carregando, setCarregando] = useState(true);
+  const { compromissos } = useCompromissos();
+  const [dados, setDados] = useState<Dados | null>(null);
 
   useEffect(() => {
     let ativo = true;
-
-    async function carregar() {
-      setCarregando(true);
-      try {
-        const mesHumano = mesExibido + 1; // calcularResumoReceitasDespesas espera 1-12
-        const mesAno = `${anoExibido}-${String(mesHumano).padStart(2, "0")}`;
-
-        // Previsto: EXCLUSIVAMENTE de obterResumoPrevistoDoMes (soma sobre
-        // as ocorrências previstas do mês, nunca sobre recorrencias).
-        // Realizado: transações efetivamente lançadas no mês.
-        const [previsto, realizado] = await Promise.all([
-          obterResumoPrevistoDoMes(mesAno),
-          calcularResumoReceitasDespesas(anoExibido, mesHumano),
-        ]);
-
+    const mesHumano = mesExibido + 1;
+    const mesAno = `${anoExibido}-${String(mesHumano).padStart(2, "0")}`;
+    const ultimoDia = new Date(anoExibido, mesHumano, 0).getDate();
+    Promise.all([
+      obterResumoPrevistoDoMes(mesAno),
+      calcularResumoReceitasDespesas(anoExibido, mesHumano),
+      somarCompromissosNaoPagosNoPeriodo(
+        `${mesAno}-01`,
+        `${mesAno}-${String(ultimoDia).padStart(2, "0")}`,
+      ),
+    ])
+      .then(([previsto, realizado, aVencer]) => {
         if (!ativo) return;
-
         setDados({
-          receitasPrevistas: previsto.receitasPrevistas,
-          despesasPrevistas: previsto.despesasPrevistas,
-          saldoPrevisto: previsto.saldoPrevisto,
-          despesasRealizadas: realizado.despesasMesAtual,
+          receitaPrevista: previsto.receitasPrevistas,
+          despesaPrevista: previsto.despesasPrevistas,
+          receitaRealizada: realizado.receitasMesAtual,
+          despesaRealizada: realizado.despesasMesAtual,
+          aVencer,
         });
-      } finally {
-        if (ativo) setCarregando(false);
-      }
-    }
-
-    carregar().catch((e) => console.warn("[VisaoGeralOrcamento] Falha ao carregar dados:", e));
-
+      })
+      .catch((e) =>
+        console.warn("[VisaoGeralOrcamento] Falha ao carregar dados:", e),
+      );
     return () => {
       ativo = false;
     };
-  }, [anoExibido, mesExibido, versaoDados]);
+  }, [anoExibido, mesExibido, versaoDados, compromissos]);
 
-  const receitaPrevista = dados?.receitasPrevistas ?? 0;
-  const despesaPrevista = dados?.despesasPrevistas ?? 0;
-  const despesaRealizada = dados?.despesasRealizadas ?? 0;
-  const disponivelPrevisto = Math.max(0, dados?.saldoPrevisto ?? 0);
+  const progresso = useProgressoEntrada(
+    dados ? JSON.stringify(dados) : null,
+    850,
+  );
 
-  const percentualDaReceita = (valor: number) =>
-    receitaPrevista > 0 ? Math.round((valor / receitaPrevista) * 100) : 0;
+  if (!dados) {
+    return (
+      <View className="bg-card-background border border-lines-divisions rounded-xl p-4 items-center py-10">
+        <Carregando />
+      </View>
+    );
+  }
 
-  const percentualUtilizado = percentualDaReceita(despesaPrevista);
-
-  const fatias: FatiaResumo[] = [
-    {
-      label: "Despesa prevista",
-      valor: despesaPrevista,
-      percentual: receitaPrevista > 0 ? (despesaPrevista / receitaPrevista) * 100 : 0,
-      cor: colors["sucess-color"],
-    },
-    {
-      label: "Despesa realizada",
-      valor: despesaRealizada,
-      percentual: receitaPrevista > 0 ? (despesaRealizada / receitaPrevista) * 100 : 0,
-      cor: colors["error-color"],
-    },
-    {
-      label: "Disponível previsto",
-      valor: disponivelPrevisto,
-      percentual: receitaPrevista > 0 ? (disponivelPrevisto / receitaPrevista) * 100 : 0,
-      cor: colors["desactived-text"],
-    },
-  ];
-
-  const fatiasComOffset = useFatiasComOffset(fatias);
+  const semPrevisao =
+    dados.receitaPrevista === 0 && dados.despesaPrevista === 0;
+  const sobra = dados.receitaPrevista - dados.despesaPrevista;
 
   return (
     <View className="bg-card-background border border-lines-divisions rounded-xl p-4">
-      <View className="flex-row justify-between items-center mb-4">
-        <Text style={{ fontSize: cardTitleSize }} className="text-main-text font-Inter-Medium">
-          Visão geral do orçamento
-        </Text>
-        <SeletorMesAno ano={anoExibido} mes={mesExibido} onSelecionar={onSelecionarMesAno} alinhamento="direita" />
-      </View>
-
-      {carregando ? (
-        <View className="items-center py-10">
-          <ActivityIndicator color={colors["active-icon"]} />
-        </View>
-      ) : (
-      <>
-      {/* DONUT — no topo, centralizado */}
-      <View className="items-center">
-        <View style={{ width: DONUT_SIZE, height: DONUT_SIZE }} className="items-center justify-center">
-          <Svg
-            viewBox={`0 0 ${VIEWBOX_SIZE} ${VIEWBOX_SIZE}`}
-            width={DONUT_SIZE}
-            height={DONUT_SIZE}
-            style={{ transform: [{ rotate: "-90deg" }] }}
-          >
-            <Circle
-              cx={VIEWBOX_SIZE / 2}
-              cy={VIEWBOX_SIZE / 2}
-              r={RADIUS}
-              stroke={colors["active-icon"]}
-              strokeWidth={STROKE_WIDTH}
-              fill="none"
-            />
-            {fatiasComOffset.map((fatia, index) => (
-              <Circle
-                key={`${fatia.label}-${index}`}
-                cx={VIEWBOX_SIZE / 2}
-                cy={VIEWBOX_SIZE / 2}
-                r={RADIUS}
-                stroke={fatia.cor}
-                strokeWidth={STROKE_WIDTH}
-                strokeDasharray={fatia.dashArray}
-                strokeDashoffset={fatia.dashOffset}
-                fill="none"
-              />
-            ))}
-          </Svg>
-
-          <View className="absolute items-center justify-center px-1">
-            <Text style={{ fontSize: centerValueSize }} className="text-main-text font-Inter-Bold" numberOfLines={1}>
-              {FormatToCurrency(despesaPrevista)}
-            </Text>
-            <Text style={{ fontSize: centerLabelSize }} className="text-desactived-text mb-1">
-              Despesa prevista
-            </Text>
-            <Text style={{ fontSize: centerPercentSize }} className="text-main-text font-Inter-SemiBold">
-              {percentualUtilizado}%
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      {/* LEGENDA — lista abaixo do gráfico, cada item em uma linha */}
-      <View className="mt-4">
-        <LegendaLinha
-          cor={colors["active-icon"]}
-          label="Receita prevista"
-          valor={receitaPrevista}
-          percentual={100}
-          labelSize={legendLabelSize}
-          valueSize={legendValueSize}
-          percentSize={legendPercentSize}
-        />
-        <LegendaLinha
-          cor={colors["sucess-color"]}
-          label="Despesa prevista"
-          valor={despesaPrevista}
-          percentual={percentualDaReceita(despesaPrevista)}
-          labelSize={legendLabelSize}
-          valueSize={legendValueSize}
-          percentSize={legendPercentSize}
-        />
-        <LegendaLinha
-          cor={colors["error-color"]}
-          label="Despesa realizada"
-          valor={despesaRealizada}
-          percentual={percentualDaReceita(despesaRealizada)}
-          labelSize={legendLabelSize}
-          valueSize={legendValueSize}
-          percentSize={legendPercentSize}
-        />
-        <LegendaLinha
-          cor={colors["desactived-text"]}
-          label="Disponível previsto"
-          valor={disponivelPrevisto}
-          percentual={percentualDaReceita(disponivelPrevisto)}
-          labelSize={legendLabelSize}
-          valueSize={legendValueSize}
-          percentSize={legendPercentSize}
-          semBorda
-        />
-      </View>
-
-      {/* AVISO + AÇÃO */}
-      <View className="flex-row items-center gap-3 bg-active-icon/10 border border-active-icon/30 rounded-xl p-3 mt-4">
-        <View className="w-10 h-10 rounded-full bg-active-icon/20 items-center justify-center flex-shrink-0">
-          <Ionicons name="rocket-outline" color={colors["active-icon"]} size={18} />
-        </View>
-
-        <View className="flex-1">
-          <Text style={{ fontSize: avisoTextSize }} className="text-main-text" numberOfLines={2}>
-            Disponível previsto: <Text className="text-active-icon font-Inter-SemiBold">{FormatToCurrency(disponivelPrevisto)}</Text>
-          </Text>
-          <Text style={{ fontSize: avisoSubtextSize }} className="text-second-text mt-0.5">
-            Receita prevista menos despesa prevista do mês.
-          </Text>
-        </View>
-
+      <Text
+        style={{ fontSize: moderateScale(12) }}
+        className="text-second-text"
+      >
+        {semPrevisao ? "Sem previsão para este mês" : "Sobra prevista no mês"}
+      </Text>
+      {semPrevisao ? (
         <Pressable
-          onPress={onDefinirLimite}
-          className="border border-active-icon rounded-lg px-3 py-2 active:opacity-70"
+          onPress={onAbrirRecorrencias}
+          className="flex-row items-center gap-1 mt-1 mb-3 active:opacity-60"
           accessibilityRole="button"
-          accessibilityLabel="Definir limite do orçamento"
         >
-          <Text style={{ fontSize: buttonTextSize }} className="text-active-icon font-Inter-Medium">
-            Definir limite
+          <Text
+            style={{ fontSize: moderateScale(13) }}
+            className="text-active-icon font-Inter-Medium"
+          >
+            Cadastre recorrências para prever o mês
           </Text>
+          <Ionicons
+            name="chevron-forward"
+            color={colors["active-icon"]}
+            size={14}
+          />
         </Pressable>
-      </View>
-      </>
+      ) : (
+        <ValorAnimado
+          valor={sobra}
+          formatar={FormatToCurrency}
+          style={{ fontSize: moderateScale(25), letterSpacing: -0.5 }}
+          className={`${sobra < 0 ? "text-error-color" : "text-main-text"} font-Inter-SemiBold mt-0.5 mb-3.5`}
+          numberOfLines={1}
+        />
+      )}
+
+      <LinhaBarra
+        rotulo="Receitas"
+        detalhe={
+          semPrevisao
+            ? `${FormatToCurrency(dados.receitaRealizada)} recebidos`
+            : `${FormatToCurrency(dados.receitaRealizada)} de ${FormatToCurrency(dados.receitaPrevista)} previstos`
+        }
+        previsto={dados.receitaPrevista}
+        realizado={dados.receitaRealizada}
+        aVencer={0}
+        cor={colors["sucess-color"]}
+        progresso={progresso}
+      />
+      <View className="h-3.5" />
+      <LinhaBarra
+        rotulo="Despesas"
+        detalhe={
+          semPrevisao
+            ? `${FormatToCurrency(dados.despesaRealizada)} gastos${dados.aVencer > 0 ? ` + ${FormatToCurrency(dados.aVencer)} a vencer` : ""}`
+            : `${FormatToCurrency(dados.despesaRealizada)}${dados.aVencer > 0 ? ` + ${FormatToCurrency(dados.aVencer)} a vencer` : ""} de ${FormatToCurrency(dados.despesaPrevista)}`
+        }
+        previsto={dados.despesaPrevista}
+        realizado={dados.despesaRealizada}
+        aVencer={dados.aVencer}
+        cor={colors["error-color"]}
+        progresso={progresso}
+      />
+      {dados.aVencer > 0 && (
+        <Text
+          style={{ fontSize: moderateScale(10.5) }}
+          className="text-desactived-text mt-2"
+        >
+          Parte clara da barra: compromissos ainda não pagos neste mês.
+        </Text>
       )}
     </View>
   );
 }
 
-const LegendaLinha = memo(function LegendaLinha({
+function LinhaBarra({
+  rotulo,
+  detalhe,
+  previsto,
+  realizado,
+  aVencer,
   cor,
-  label,
-  valor,
-  percentual,
-  labelSize,
-  valueSize,
-  percentSize,
-  semBorda = false,
+  progresso,
 }: {
+  rotulo: string;
+  detalhe: string;
+  previsto: number;
+  realizado: number;
+  aVencer: number;
   cor: string;
-  label: string;
-  valor: number;
-  percentual: number;
-  labelSize: number;
-  valueSize: number;
-  percentSize: number;
-  semBorda?: boolean;
+  progresso: Animated.Value;
 }) {
-  return (
-    <View
-      className={`flex-row items-center justify-between py-2.5 ${semBorda ? "" : "border-b border-lines-divisions"}`}
-    >
-      {/* Esquerda: marcador + rótulo */}
-      <View className="flex-row items-center gap-2 flex-1 pr-3">
-        <View style={{ backgroundColor: cor }} className="w-2.5 h-2.5 rounded-full flex-shrink-0" />
-        <Text style={{ fontSize: labelSize }} className="text-second-text" numberOfLines={1}>
-          {label}
-        </Text>
-      </View>
+  const escala = Math.max(previsto, realizado + aVencer);
+  const pctRealizado = escala > 0 ? (realizado / escala) * 100 : 0;
+  const pctAVencer = escala > 0 ? (aVencer / escala) * 100 : 0;
+  const largura = (pct: number) =>
+    progresso.interpolate({
+      inputRange: [0, 1],
+      outputRange: ["0%", `${pct}%`],
+    });
 
-      {/* Direita: valor + percentual */}
-      <View className="flex-row items-baseline gap-2 flex-shrink-0">
-        <Text style={{ fontSize: valueSize }} className="text-main-text font-Inter-SemiBold" numberOfLines={1}>
-          {FormatToCurrency(valor)}
+  return (
+    <View>
+      <View className="flex-row justify-between items-baseline mb-1.5">
+        <Text
+          style={{ fontSize: moderateScale(12.5) }}
+          className="text-main-text font-Inter-Medium"
+        >
+          {rotulo}
         </Text>
         <Text
-          style={{ fontSize: percentSize }}
-          className="text-desactived-text text-right"
+          style={{ fontSize: moderateScale(11) }}
+          className="text-second-text flex-shrink ml-3"
           numberOfLines={1}
         >
-          {percentual}%
+          {detalhe}
         </Text>
+      </View>
+      <View className="h-2 bg-lines-divisions rounded-full overflow-hidden flex-row">
+        <Animated.View
+          style={{ width: largura(pctRealizado), backgroundColor: cor }}
+          className="h-full"
+        />
+        {/* A vencer: mesma cor, mais clara (hex + alfa por style). */}
+        <Animated.View
+          style={{ width: largura(pctAVencer), backgroundColor: `${cor}59` }}
+          className="h-full"
+        />
       </View>
     </View>
   );
-});
+}
 
 export const VisaoGeralOrcamento = memo(VisaoGeralOrcamentoBase);

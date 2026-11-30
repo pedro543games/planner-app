@@ -2,7 +2,8 @@ import { moderateScale } from "@/utils/scale";
 import { FormatToCurrency } from "@/utils/formatNumber";
 import { Ionicons } from "@expo/vector-icons";
 import { useThemeColors } from "@/theme/useThemeColors";
-import { View, Text, Pressable, ActivityIndicator } from "react-native";
+import { View, Text, Pressable } from "react-native";
+import { Carregando } from "@/components/common/Carregando";
 import { memo, useEffect, useMemo, useState } from "react";
 import { obterResumoPrevistoDoMes } from "@/database/orcamentoQueries";
 import { calcularResumoReceitasDespesas } from "@/database/queries";
@@ -87,7 +88,7 @@ function OrcamentoMensalBase({ onEditarOrcamento }: Props) {
 
       {carregando ? (
         <View className="items-center py-4">
-          <ActivityIndicator color={colors["active-icon"]} />
+          <Carregando />
         </View>
       ) : valorTotal <= 0 ? (
         <View className="flex-row items-center gap-3">

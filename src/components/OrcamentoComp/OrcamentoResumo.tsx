@@ -5,7 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useThemeColors } from "@/theme/useThemeColors";
 import { moderateScale } from "@/utils/scale";
 import { dataHojeIso } from "@/utils/dateUtils";
-import { useNavigation } from "@/context/NavigationContext";
+import { useNavegacaoAcoes } from "@/context/NavigationContext";
 import { CategoriaId } from "@/database/categorias";
 import { LimiteCategoria } from "@/database/limitesCategoriaQueries";
 import { useLimitesOrcamento } from "@/context/LimitesOrcamentoContext";
@@ -14,6 +14,8 @@ import { CategoriasOrcamento } from "@/components/OrcamentoComp/CategoriasOrcame
 import { AnaliseOrcamento } from "@/components/OrcamentoComp/AnaliseOrcamento";
 import { DicasOrcamento } from "@/components/OrcamentoComp/DicasOrcamento";
 import { DefinirLimiteCategoriaModal } from "@/components/OrcamentoComp/DefinirLimiteCategoriaModal";
+import { SeletorMesTopo } from "@/components/OrcamentoComp/SeletorMesTopo";
+import { useRecorrencias } from "@/context/RecorrenciasContext";
 
 /**
  * Painel da aba "Orçamento" do Planejamento.
@@ -33,24 +35,36 @@ import { DefinirLimiteCategoriaModal } from "@/components/OrcamentoComp/DefinirL
  */
 function OrcamentoResumoBase() {
   const colors = useThemeColors();
-  // Mês/ano exibido no card de Visão geral — começa no mês corrente e é
-  // navegável via SeletorMesAno (mesmo padrão de VisaoGeralMes).
+  // Mês/ano da aba inteira (SeletorMesTopo) — começa no mês corrente.
   const hojeIso = useMemo(() => dataHojeIso(), []);
   const [anoHoje, mesHoje] = hojeIso.split("-").map(Number);
 
   const [anoExibido, setAnoExibido] = useState(anoHoje);
   const [mesExibido, setMesExibido] = useState(mesHoje - 1); // 0-11, para bater com SeletorMesAno
 
-  const { navigate } = useNavigation();
+  const { navigate } = useNavegacaoAcoes();
 
   // Modal de limite de categoria vive AQUI (não dentro de
   // CategoriasOrcamento) porque dois cards o abrem: o próprio card de
   // categorias e o botão "Definir limite" da Visão geral (donut).
-  const { mesAno, limites, adicionarLimite, editarLimite, removerLimite } = useLimitesOrcamento();
+  const { mesAno, limites, adicionarLimite, editarLimite, removerLimite } =
+    useLimitesOrcamento();
   const [modalLimiteAberto, setModalLimiteAberto] = useState(false);
-  const [limiteEditando, setLimiteEditando] = useState<LimiteCategoria | null>(null);
+  const [limiteEditando, setLimiteEditando] = useState<LimiteCategoria | null>(
+    null,
+  );
 
-  const categoriasComLimite = useMemo(() => limites.map((l) => l.categoriaId), [limites]);
+  const categoriasComLimite = useMemo(
+    () => limites.map((l) => l.categoriaId),
+    [limites],
+  );
+
+  // Para a linha de Recorrências e a dica do momento.
+  const { recorrencias } = useRecorrencias();
+  const recorrenciasAtivas = recorrencias.filter((rec) => rec.ativa).length;
+  const [categoriasEstouradas, setCategoriasEstouradas] = useState<string[]>(
+    [],
+  );
 
   const handleSelecionarMesAno = useCallback((ano: number, mes: number) => {
     setAnoExibido(ano);
@@ -84,36 +98,24 @@ function OrcamentoResumoBase() {
         await adicionarLimite(categoriaId, valorLimite);
       }
     },
-    [limiteEditando, adicionarLimite, editarLimite]
+    [limiteEditando, adicionarLimite, editarLimite],
   );
 
+  // Ordem (ver proposta aprovada em 2026-11-30): mês no topo → previsto
+  // vs realizado → limites → recorrências (base da previsão) →
+  // comparativo com o mês anterior → dica do momento.
   return (
     <View className="flex-col gap-4">
-      <Pressable
-        onPress={handleAbrirRecorrencias}
-        className="bg-card-background border border-lines-divisions rounded-xl p-4 flex-row items-center gap-3 active:opacity-70"
-        accessibilityRole="button"
-        accessibilityLabel="Abrir recorrências"
-      >
-        <View className="w-10 h-10 rounded-full bg-active-icon/15 items-center justify-center flex-shrink-0">
-          <Ionicons name="repeat-outline" color={colors["active-icon"]} size={18} />
-        </View>
-        <View className="flex-1">
-          <Text style={{ fontSize: moderateScale(13) }} className="text-main-text font-Inter-Medium">
-            Recorrências
-          </Text>
-          <Text style={{ fontSize: moderateScale(11) }} className="text-second-text mt-0.5">
-            Receitas e despesas que se repetem todo mês
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" color={colors["second-text"]} size={18} />
-      </Pressable>
+      <SeletorMesTopo
+        ano={anoExibido}
+        mes={mesExibido}
+        onSelecionar={handleSelecionarMesAno}
+      />
 
       <VisaoGeralOrcamento
         anoExibido={anoExibido}
         mesExibido={mesExibido}
-        onSelecionarMesAno={handleSelecionarMesAno}
-        onDefinirLimite={handleAbrirNovoLimite}
+        onAbrirRecorrencias={handleAbrirRecorrencias}
       />
 
       <CategoriasOrcamento
@@ -121,11 +123,58 @@ function OrcamentoResumoBase() {
         mesExibido={mesExibido}
         onAbrirNovoLimite={handleAbrirNovoLimite}
         onEditarLimite={handleEditarLimite}
+        onCategoriasEstouradas={setCategoriasEstouradas}
       />
+
+      <Pressable
+        onPress={handleAbrirRecorrencias}
+        className="bg-card-background border border-lines-divisions rounded-xl px-4 py-3 flex-row items-center gap-3 active:opacity-70"
+        accessibilityRole="button"
+        accessibilityLabel="Abrir recorrências"
+      >
+        {/* Tinta por STYLE: "/NN" do NativeWind fica preto com cor do tema. */}
+        <View
+          style={{ backgroundColor: `${colors["active-icon"]}26` }}
+          className="w-9 h-9 rounded-full items-center justify-center flex-shrink-0"
+        >
+          <Ionicons
+            name="repeat-outline"
+            color={colors["active-icon"]}
+            size={17}
+          />
+        </View>
+        <View className="flex-1">
+          <Text
+            style={{ fontSize: moderateScale(13) }}
+            className="text-main-text font-Inter-Medium"
+          >
+            Recorrências
+          </Text>
+          <Text
+            style={{ fontSize: moderateScale(11) }}
+            className="text-second-text mt-0.5"
+          >
+            {recorrenciasAtivas === 0
+              ? "Nenhuma ainda · cadastre para prever o mês"
+              : `${recorrenciasAtivas} ${recorrenciasAtivas === 1 ? "regra ativa" : "regras ativas"} · base da previsão`}
+          </Text>
+        </View>
+        <Ionicons
+          name="chevron-forward"
+          color={colors["second-text"]}
+          size={18}
+        />
+      </Pressable>
 
       <AnaliseOrcamento anoExibido={anoExibido} mesExibido={mesExibido} />
 
-      <DicasOrcamento />
+      <DicasOrcamento
+        categoriasEstouradas={categoriasEstouradas}
+        temRecorrencias={recorrenciasAtivas > 0}
+        temLimites={limites.length > 0}
+        onAbrirRecorrencias={handleAbrirRecorrencias}
+        onNovoLimite={handleAbrirNovoLimite}
+      />
 
       <DefinirLimiteCategoriaModal
         visivel={modalLimiteAberto}

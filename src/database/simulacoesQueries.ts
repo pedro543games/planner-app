@@ -5,12 +5,13 @@ import {
   ParametrosEmprestimo,
   ResultadoEmprestimo,
   ParametrosInvestimento,
-  ResultadoInvestimento,
+  ResultadoInvestimentoQualquer,
   ParametrosCambio,
   ResultadoCambio,
 } from "@/utils/simulacoes";
 
-export type TipoSimulacao = "financiamento" | "emprestimo" | "investimento" | "cambio";
+export type TipoSimulacao =
+  "financiamento" | "emprestimo" | "investimento" | "cambio";
 
 /**
  * União discriminada por `tipo` — cada simulação salva carrega os
@@ -40,7 +41,7 @@ export type SimulacaoSalva =
       tipo: "investimento";
       titulo: string;
       parametros: ParametrosInvestimento;
-      resultado: ResultadoInvestimento;
+      resultado: ResultadoInvestimentoQualquer;
       criadoEm: string;
     }
   | {
@@ -76,7 +77,10 @@ function mapearLinha(linha: LinhaBruta): SimulacaoSalva | null {
       criadoEm: linha.criadoEm,
     } as SimulacaoSalva;
   } catch (e) {
-    console.warn(`[simulacoes] linha ${linha.id} com JSON inválido, ignorada:`, e);
+    console.warn(
+      `[simulacoes] linha ${linha.id} com JSON inválido, ignorada:`,
+      e,
+    );
     return null;
   }
 }
@@ -87,9 +91,11 @@ export async function listarSimulacoes(): Promise<SimulacaoSalva[]> {
     const linhas = await db.getAllAsync<LinhaBruta>(
       `SELECT id, tipo, titulo, parametros, resultado, criado_em as criadoEm
        FROM simulacoes
-       ORDER BY criado_em DESC;`
+       ORDER BY criado_em DESC;`,
     );
-    return linhas.map(mapearLinha).filter((s): s is SimulacaoSalva => s !== null);
+    return linhas
+      .map(mapearLinha)
+      .filter((s): s is SimulacaoSalva => s !== null);
   });
 }
 
@@ -98,14 +104,14 @@ export async function inserirSimulacao(
   tipo: TipoSimulacao,
   titulo: string,
   parametros: unknown,
-  resultado: unknown
+  resultado: unknown,
 ): Promise<void> {
   return executarNaFila(async () => {
     const db = await getDatabase();
     await db.runAsync(
       `INSERT INTO simulacoes (id, tipo, titulo, parametros, resultado)
        VALUES (?, ?, ?, ?, ?);`,
-      [id, tipo, titulo, JSON.stringify(parametros), JSON.stringify(resultado)]
+      [id, tipo, titulo, JSON.stringify(parametros), JSON.stringify(resultado)],
     );
   });
 }
@@ -114,5 +120,19 @@ export async function excluirSimulacao(id: string): Promise<void> {
   return executarNaFila(async () => {
     const db = await getDatabase();
     await db.runAsync(`DELETE FROM simulacoes WHERE id = ?;`, [id]);
+  });
+}
+
+/** Troca só o nome de uma simulação salva (parâmetros e resultado ficam). */
+export async function renomearSimulacao(
+  id: string,
+  titulo: string,
+): Promise<void> {
+  return executarNaFila(async () => {
+    const db = await getDatabase();
+    await db.runAsync(`UPDATE simulacoes SET titulo = ? WHERE id = ?;`, [
+      titulo,
+      id,
+    ]);
   });
 }

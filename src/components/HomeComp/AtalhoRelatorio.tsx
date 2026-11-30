@@ -3,7 +3,7 @@ import { View, Text, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { moderateScale } from "@/utils/scale";
 import { useThemeColors } from "@/theme/useThemeColors";
-import { useNavigation } from "@/context/NavigationContext";
+import { useNavegacaoAcoes } from "@/context/NavigationContext";
 
 const NOMES_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
@@ -14,7 +14,7 @@ const NOMES_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "
  */
 function AtalhoRelatorioBase() {
   const colors = useThemeColors();
-  const { navigate } = useNavigation();
+  const { navigate } = useNavegacaoAcoes();
 
   const hoje = new Date();
   const fechado = hoje.getDate() <= 5;
@@ -25,11 +25,11 @@ function AtalhoRelatorioBase() {
     <Pressable
       onPress={() => navigate("relatorio", { mesRelatorio: mesAno })}
       style={{ backgroundColor: colors["card-background"], borderColor: colors["lines-divisions"] }}
-      className="border rounded-xl px-4 py-3 flex-row items-center gap-3 active:opacity-80"
+      className="border rounded-xl px-4 py-2.5 flex-row items-center gap-3 active:opacity-80"
       accessibilityRole="button"
       accessibilityLabel={`Abrir relatório de ${NOMES_MES[ref.getMonth()]}`}
     >
-      <View style={{ backgroundColor: `${colors["active-icon"]}22` }} className="w-9 h-9 rounded-lg items-center justify-center">
+      <View style={{ backgroundColor: `${colors["active-icon"]}22` }} className="w-8 h-8 rounded-[10px] items-center justify-center">
         <Ionicons name="bar-chart-outline" size={17} color={colors["active-icon"]} />
       </View>
       <View className="flex-1">
@@ -37,7 +37,7 @@ function AtalhoRelatorioBase() {
           {fechado ? `Resumo de ${NOMES_MES[ref.getMonth()]} pronto` : `Relatório de ${NOMES_MES[ref.getMonth()]}`}
         </Text>
         <Text style={{ fontSize: moderateScale(11), color: colors["second-text"] }}>
-          Entradas, saídas e onde você gastou mais que no mês anterior
+          Entradas, saídas e onde gastou mais
         </Text>
       </View>
       <Ionicons name="chevron-forward" size={16} color={colors["second-text"]} />

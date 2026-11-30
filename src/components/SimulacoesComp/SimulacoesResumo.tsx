@@ -7,6 +7,8 @@ import { SimuladorEmprestimo } from "@/components/SimulacoesComp/SimuladorEmpres
 import { SimuladorInvestimento } from "@/components/SimulacoesComp/SimuladorInvestimento";
 import { SimuladorCambio } from "@/components/SimulacoesComp/SimuladorCambio";
 import { SimulacoesRecentes } from "@/components/SimulacoesComp/SimulacoesRecentes";
+import { FolhaSimulacoesSalvas } from "@/components/SimulacoesComp/FolhaSimulacoesSalvas";
+import { useSimulacoes } from "@/context/SimulacoesContext";
 import {
   ParametrosFinanciamento,
   ParametrosEmprestimo,
@@ -34,6 +36,9 @@ function SimulacoesResumoBase() {
     | undefined
   >(undefined);
   const [chaveReset, setChaveReset] = useState(0);
+  // Atalho "Salvas · N" do topo abre a lista numa folha.
+  const { simulacoes } = useSimulacoes();
+  const [folhaSalvasAberta, setFolhaSalvasAberta] = useState(false);
 
   const handleSelecionarTipo = useCallback((tipo: TipoSimulacao) => {
     setTipoAtivo(tipo);
@@ -49,34 +54,53 @@ function SimulacoesResumoBase() {
 
   return (
     <View className="flex-col gap-4">
-      <SeletorTipoSimulacao selecionado={tipoAtivo} onSelecionar={handleSelecionarTipo} />
+      <SeletorTipoSimulacao
+        selecionado={tipoAtivo}
+        onSelecionar={handleSelecionarTipo}
+        quantidadeSalvas={simulacoes.length}
+        onAbrirSalvas={() => setFolhaSalvasAberta(true)}
+      />
 
       {tipoAtivo === "financiamento" && (
         <SimuladorFinanciamento
           key={`fin-${chaveReset}`}
-          parametrosIniciais={parametrosIniciais as ParametrosFinanciamento | undefined}
+          parametrosIniciais={
+            parametrosIniciais as ParametrosFinanciamento | undefined
+          }
         />
       )}
       {tipoAtivo === "emprestimo" && (
         <SimuladorEmprestimo
           key={`emp-${chaveReset}`}
-          parametrosIniciais={parametrosIniciais as ParametrosEmprestimo | undefined}
+          parametrosIniciais={
+            parametrosIniciais as ParametrosEmprestimo | undefined
+          }
         />
       )}
       {tipoAtivo === "investimento" && (
         <SimuladorInvestimento
           key={`inv-${chaveReset}`}
-          parametrosIniciais={parametrosIniciais as ParametrosInvestimento | undefined}
+          parametrosIniciais={
+            parametrosIniciais as ParametrosInvestimento | undefined
+          }
         />
       )}
       {tipoAtivo === "cambio" && (
         <SimuladorCambio
           key={`cam-${chaveReset}`}
-          parametrosIniciais={parametrosIniciais as ParametrosCambio | undefined}
+          parametrosIniciais={
+            parametrosIniciais as ParametrosCambio | undefined
+          }
         />
       )}
 
       <SimulacoesRecentes onAbrir={handleAbrirSalva} />
+
+      <FolhaSimulacoesSalvas
+        visivel={folhaSalvasAberta}
+        onFechar={() => setFolhaSalvasAberta(false)}
+        onAbrir={handleAbrirSalva}
+      />
     </View>
   );
 }

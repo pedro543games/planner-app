@@ -77,7 +77,7 @@ function avisarLimitacaoExpoGo() {
   avisoExpoGoMostrado = true;
   console.warn(
     "[notificacoes] Notificações locais estão desativadas no Expo Go (limitação do SDK 53+). " +
-      "O compromisso será salvo normalmente, mas sem lembrete agendado. " +
+      "A conta a pagar será salva normalmente, mas sem lembrete agendado. " +
       "Use um Development Build para testar notificações."
   );
 }
@@ -130,7 +130,7 @@ export async function agendarNotificacaoVencimento(
     if (dataNotificacao.getTime() <= Date.now()) return null;
 
     const valorFormatado = valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-    const titulo = "Compromisso vence hoje";
+    const titulo = "Conta vence hoje";
     const corpo = `${nomeCompromisso} — ${valorFormatado}`;
 
     const notificacaoId = await Notifications.scheduleNotificationAsync({

@@ -16,7 +16,7 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
 } from "react-native";
-import { memo, ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { ComponentRef, memo, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePerfil } from "@/context/PerfilContext";
 
@@ -114,7 +114,7 @@ function IlustracaoBotaoMais({ c }: { c: PaletaCores }) {
     { icone: "add-circle-outline", titulo: "Nova transação", cor: c["active-icon"] },
     { icone: "document-attach-outline", titulo: "Importar extrato", cor: c["sucess-color"] },
     { icone: "flag-outline", titulo: "Nova meta", cor: c["warn-color"] },
-    { icone: "calendar-outline", titulo: "Novo compromisso", cor: "#378ADD" },
+    { icone: "calendar-outline", titulo: "Conta a pagar", cor: "#378ADD" },
   ];
   return (
     <View className="items-center w-full">
@@ -280,7 +280,7 @@ function IlustracaoAgenda({ c }: { c: PaletaCores }) {
         </View>
         <View className="ml-2 flex-1">
           <TextoP c={c} cor={c["main-text"]} peso="semi" tam={10}>Conta de luz vence amanhã</TextoP>
-          <TextoP c={c} tam={9}>R$ 136,00 • lembrete do compromisso</TextoP>
+          <TextoP c={c} tam={9}>R$ 136,00 • lembrete da conta</TextoP>
         </View>
       </Cartao>
     </View>
@@ -323,7 +323,7 @@ const SLIDES: Slide[] = [
     texto: "O botão central da barra inferior é o atalho para registrar qualquer coisa, de qualquer tela.",
     dicas: [
       { icone: "add-circle-outline", texto: "Nova transação: valor, banco, categoria e data." },
-      { icone: "flag-outline", texto: "Metas e compromissos abrem direto no Planejamento." },
+      { icone: "flag-outline", texto: "Contas a pagar e metas também: o formulário abre na hora." },
     ],
     Ilustracao: IlustracaoBotaoMais,
   },
@@ -344,7 +344,7 @@ const SLIDES: Slide[] = [
     texto: "A tela Início mostra saldo, entradas, saídas e para onde o dinheiro está indo.",
     dicas: [
       { icone: "funnel-outline", texto: "Filtre por período, banco ou categoria." },
-      { icone: "hand-left-outline", texto: "Segure uma transação para editar ou excluir." },
+      { icone: "hand-left-outline", texto: "Toque numa transação para editar ou excluir." },
       { icone: "bar-chart-outline", texto: "O Relatório do mês compara seus gastos com o mês anterior." },
     ],
     Ilustracao: IlustracaoInicio,
@@ -363,7 +363,7 @@ const SLIDES: Slide[] = [
   {
     id: "agenda",
     titulo: "Nunca esqueça uma conta",
-    texto: "Cadastre compromissos e lembretes — o app avisa na hora certa.",
+    texto: "Cadastre contas a pagar e lembretes — o app avisa na hora certa.",
     dicas: [
       { icone: "calendar-outline", texto: "A Agenda (ícone no topo do Planejamento) mostra o mês inteiro." },
       { icone: "repeat-outline", texto: "Recorrências: salário e contas fixas entram no orçamento sozinhas." },
@@ -423,7 +423,7 @@ function OnboardingFluxoBase({ onConcluir, modo = "primeiraVez" }: Props) {
   const insets = useSafeAreaInsets();
   const { atualizarPerfil } = usePerfil();
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [indice, setIndice] = useState(0);
 
   const [nome, setNome] = useState("");

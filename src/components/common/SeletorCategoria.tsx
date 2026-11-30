@@ -1,11 +1,17 @@
 import { useThemeColors } from "@/theme/useThemeColors";
 import { moderateScale } from "@/utils/scale";
 import { Ionicons } from "@expo/vector-icons";
-import { View, Text, Pressable, Modal, FlatList } from "react-native";
+import { View, Text, Pressable } from "react-native";
 import { memo, useCallback, useState } from "react";
 import { CategoriaId, obterCategoriaPorId } from "@/database/categorias";
 import { useCategorias } from "@/context/CategoriasContext";
 import { CategoriaFormModal } from "@/components/CategoriasComp/CategoriaFormModal";
+import { LinhaCampo } from "@/components/common/FolhaFormulario";
+import {
+  FolhaSelecao,
+  IconeSelecao,
+  ItemSelecao,
+} from "@/components/common/FolhaSelecao";
 
 type Props = {
   categoriaSelecionada: CategoriaId | null;
@@ -17,9 +23,19 @@ type Props = {
   // Slugs a esconder da lista — ex: categorias que já têm limite
   // definido no mês, ao adicionar um novo limite.
   categoriasOcultas?: CategoriaId[];
+  /** "linha": gatilho no formato LinhaCampo (folhas de formulário). */
+  variante?: "campo" | "linha";
+  /** Sem divisor embaixo (última linha do GrupoLinhas). */
+  ultima?: boolean;
+  desabilitado?: boolean;
 };
 
-type ItemLista = { id: CategoriaId | null; nome: string; icone: keyof typeof Ionicons.glyphMap; cor: string };
+type ItemLista = {
+  id: CategoriaId | null;
+  nome: string;
+  icone: keyof typeof Ionicons.glyphMap;
+  cor: string;
+};
 
 // A `cor` é resolvida dentro do componente (depende do tema atual); no
 // nível de módulo fica só a estrutura estável do item.
@@ -35,12 +51,13 @@ function SeletorCategoriaBase({
   label = "Categoria",
   permitirSemCategoria = true,
   categoriasOcultas,
+  variante = "campo",
+  ultima,
+  desabilitado,
 }: Props) {
   const colors = useThemeColors();
   const labelSize = moderateScale(11);
   const valueSize = moderateScale(14);
-  const itemTextSize = moderateScale(14);
-  const titleSize = moderateScale(16);
 
   const [aberto, setAberto] = useState(false);
   const [criando, setCriando] = useState(false);
@@ -54,7 +71,10 @@ function SeletorCategoriaBase({
       : categorias;
 
   const itens: ItemLista[] = permitirSemCategoria
-    ? [{ ...ITEM_SEM_CATEGORIA, cor: colors["desactived-text"] }, ...categoriasVisiveis]
+    ? [
+        { ...ITEM_SEM_CATEGORIA, cor: colors["desactived-text"] },
+        ...categoriasVisiveis,
+      ]
     : [...categoriasVisiveis];
 
   const handleAbrir = useCallback(() => setAberto(true), []);
@@ -65,112 +85,96 @@ function SeletorCategoriaBase({
       onSelecionar(item.id);
       setAberto(false);
     },
-    [onSelecionar]
+    [onSelecionar],
   );
 
   return (
     <View>
-      <Text style={{ fontSize: labelSize }} className="text-second-text mb-1.5">
-        {label}
-      </Text>
-
-      {/* Campo-gatilho — mesmo padrão visual de SeletorData */}
-      <Pressable
-        onPress={handleAbrir}
-        className="bg-input-background border border-input-border rounded-xl px-3 py-3 flex-row items-center justify-between active:opacity-70"
-        accessibilityRole="button"
-        accessibilityLabel={`${label}: ${categoriaAtual?.nome ?? "Sem categoria"}`}
-      >
-        <View className="flex-row items-center gap-2 flex-1">
-          <Ionicons
-            name={categoriaAtual?.icone ?? "help-circle-outline"}
-            color={categoriaAtual?.cor ?? colors["desactived-text"]}
-            size={16}
-          />
+      {variante === "linha" ? (
+        <LinhaCampo
+          icone={categoriaAtual?.icone ?? "pricetag-outline"}
+          cor={categoriaAtual?.cor ?? colors["desactived-text"]}
+          rotulo={label}
+          valor={categoriaAtual?.nome}
+          valorVazio="Sem categoria"
+          onPress={handleAbrir}
+          desabilitado={desabilitado}
+          ultima={ultima}
+        />
+      ) : (
+        <>
           <Text
-            style={{ fontSize: valueSize }}
-            className={categoriaAtual ? "text-main-text" : "text-desactived-text"}
-            numberOfLines={1}
+            style={{ fontSize: labelSize }}
+            className="text-second-text mb-1.5"
           >
-            {categoriaAtual?.nome ?? "Sem categoria"}
+            {label}
           </Text>
-        </View>
-        <Ionicons name="chevron-down" color={colors["second-text"]} size={16} />
-      </Pressable>
+
+          {/* Campo-gatilho — mesmo padrão visual de SeletorData */}
+          <Pressable
+            onPress={handleAbrir}
+            className="bg-input-background border border-input-border rounded-xl px-3 py-3 flex-row items-center justify-between active:opacity-70"
+            accessibilityRole="button"
+            accessibilityLabel={`${label}: ${categoriaAtual?.nome ?? "Sem categoria"}`}
+          >
+            <View className="flex-row items-center gap-2 flex-1">
+              <Ionicons
+                name={categoriaAtual?.icone ?? "help-circle-outline"}
+                color={categoriaAtual?.cor ?? colors["desactived-text"]}
+                size={16}
+              />
+              <Text
+                style={{ fontSize: valueSize }}
+                className={
+                  categoriaAtual ? "text-main-text" : "text-desactived-text"
+                }
+                numberOfLines={1}
+              >
+                {categoriaAtual?.nome ?? "Sem categoria"}
+              </Text>
+            </View>
+            <Ionicons
+              name="chevron-down"
+              color={colors["second-text"]}
+              size={16}
+            />
+          </Pressable>
+        </>
+      )}
 
       {/* Lista de opções + "Nova categoria" no fim (abre o formulário e,
           ao criar, já seleciona a nova). */}
-      <Modal visible={aberto} transparent animationType="fade" onRequestClose={handleFechar} statusBarTranslucent navigationBarTranslucent>
-        <Pressable
-          className="flex-1 justify-end bg-black/50"
-          onPress={handleFechar}
-          accessibilityRole="button"
-          accessibilityLabel="Fechar seleção de categoria"
-        >
-          <Pressable className="bg-card-background rounded-t-2xl pt-5 pb-8 max-h-[70%]" onPress={() => {}}>
-            <View className="flex-row justify-between items-center px-5 mb-2">
-              <Text style={{ fontSize: titleSize }} className="text-main-text font-Inter-SemiBold">
-                Selecionar categoria
-              </Text>
-              <Pressable onPress={handleFechar} hitSlop={10} accessibilityRole="button" accessibilityLabel="Fechar">
-                <Ionicons name="close" color={colors["second-text"]} size={22} />
-              </Pressable>
+      <FolhaSelecao
+        visivel={aberto}
+        onFechar={handleFechar}
+        titulo={label === "Categoria" ? "Escolher categoria" : label}
+      >
+        {itens.map((item) => (
+          <ItemSelecao
+            key={item.id ?? "sem-categoria"}
+            esquerda={<IconeSelecao nome={item.icone} cor={item.cor} />}
+            titulo={item.nome}
+            selecionado={item.id === categoriaSelecionada}
+            onPress={() => handleSelecionar(item)}
+          />
+        ))}
+        <ItemSelecao
+          esquerda={
+            <View
+              style={{ borderColor: colors["active-icon"] }}
+              className="w-9 h-9 rounded-xl items-center justify-center border border-dashed"
+            >
+              <Ionicons name="add" color={colors["active-icon"]} size={17} />
             </View>
-
-            <FlatList
-              data={itens}
-              keyExtractor={(item) => item.id ?? "sem-categoria"}
-              renderItem={({ item }) => {
-                const selecionado = item.id === categoriaSelecionada;
-                return (
-                  <Pressable
-                    onPress={() => handleSelecionar(item)}
-                    className={`flex-row items-center gap-3 px-5 py-3.5 ${selecionado ? "bg-active-icon/10" : ""}`}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: selecionado }}
-                    accessibilityLabel={item.nome}
-                  >
-                    <View
-                      style={{ backgroundColor: `${item.cor}22` }}
-                      className="w-8 h-8 rounded-full items-center justify-center"
-                    >
-                      <Ionicons name={item.icone} color={item.cor} size={16} />
-                    </View>
-                    <Text
-                      style={{ fontSize: itemTextSize }}
-                      className={selecionado ? "text-active-icon font-Inter-Medium flex-1" : "text-main-text flex-1"}
-                    >
-                      {item.nome}
-                    </Text>
-                    {selecionado && <Ionicons name="checkmark" color={colors["active-icon"]} size={18} />}
-                  </Pressable>
-                );
-              }}
-              ListFooterComponent={
-                <Pressable
-                  onPress={() => {
-                    setAberto(false);
-                    setCriando(true);
-                  }}
-                  className="flex-row items-center gap-3 px-5 py-3.5"
-                  accessibilityRole="button"
-                  accessibilityLabel="Criar nova categoria"
-                >
-                  <View
-                    style={{ borderColor: colors["active-icon"] }}
-                    className="w-8 h-8 rounded-full items-center justify-center border border-dashed"
-                  >
-                    <Ionicons name="add" color={colors["active-icon"]} size={16} />
-                  </View>
-                  <Text style={{ fontSize: itemTextSize, color: colors["active-icon"] }} className="font-Inter-Medium">
-                    Nova categoria
-                  </Text>
-                </Pressable>
-              }
-            />
-          </Pressable>
-        </Pressable>
-      </Modal>
+          }
+          titulo="Nova categoria"
+          corTitulo={colors["active-icon"]}
+          onPress={() => {
+            setAberto(false);
+            setCriando(true);
+          }}
+        />
+      </FolhaSelecao>
 
       <CategoriaFormModal
         visivel={criando}

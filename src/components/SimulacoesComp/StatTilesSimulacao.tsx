@@ -35,11 +35,23 @@ function StatTilesSimulacaoBase({ tiles }: { tiles: StatTile[] }) {
               >
                 <Ionicons name={tile.icone} color={tile.cor} size={14} />
               </View>
-              <Text style={{ fontSize: rotuloSize }} className="text-second-text flex-1" numberOfLines={2}>
+              <Text
+                style={{ fontSize: rotuloSize }}
+                className="text-second-text flex-1"
+                numberOfLines={2}
+              >
                 {tile.rotulo}
               </Text>
             </View>
-            <Text style={{ fontSize: valorSize, color: tile.cor }} className="font-Inter-SemiBold" numberOfLines={1}>
+            <Text
+              style={{ fontSize: valorSize, color: tile.cor }}
+              className="font-Inter-SemiBold"
+              numberOfLines={1}
+              // Patrimônio na casa dos milhões não cabe no tile em telas
+              // estreitas — encolhe a fonte em vez de cortar com "…".
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+            >
               {tile.valor}
             </Text>
           </View>
@@ -50,6 +62,55 @@ function StatTilesSimulacaoBase({ tiles }: { tiles: StatTile[] }) {
 }
 
 export const StatTilesSimulacao = memo(StatTilesSimulacaoBase);
+
+/**
+ * Indicadores SECUNDÁRIOS da simulação, num estilo neutro (o principal
+ * fica no ResultadoDestaque). Até 3 lado a lado; `corValor` destaca um
+ * número quando faz sentido (ex: juros em vermelho).
+ */
+export const DetalhesSimulacao = memo(function DetalhesSimulacao({
+  itens,
+}: {
+  itens: { rotulo: string; valor: string; corValor?: string }[];
+}) {
+  return (
+    <View className="flex-row gap-2">
+      {itens.map((item) => (
+        <View
+          key={item.rotulo}
+          className="flex-1 bg-input-background rounded-lg px-2.5 py-2"
+        >
+          {/* Rótulo SEMPRE com altura de 2 linhas: um rótulo que quebra
+              ("Aporte mensal necessário") não empurra o valor para baixo
+              só naquele card — os valores ficam alinhados entre os 3. */}
+          <Text
+            style={{
+              fontSize: moderateScale(10),
+              lineHeight: moderateScale(13),
+              minHeight: moderateScale(13) * 2,
+            }}
+            className="text-second-text"
+            numberOfLines={2}
+          >
+            {item.rotulo}
+          </Text>
+          <Text
+            style={{
+              fontSize: moderateScale(13),
+              ...(item.corValor ? { color: item.corValor } : null),
+            }}
+            className="text-main-text font-Inter-SemiBold mt-0.5"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+          >
+            {item.valor}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+});
 
 /** Cores padrão dos tiles, na ordem em que aparecem no anexo. Fixas
  * (identidade visual do resultado, não tokens do tema). */

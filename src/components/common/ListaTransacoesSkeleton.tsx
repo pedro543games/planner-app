@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/common/Skeleton";
 
 function LinhaTransacaoSkeleton({ isLast }: { isLast: boolean }) {
   return (
-    <View className={`py-3 flex-row justify-between items-center ${isLast ? "" : "border-b border-lines-divisions/30"}`}>
+    <View className={`py-3 flex-row justify-between items-center ${isLast ? "" : "border-b border-lines-divisions-30"}`}>
       <View className="flex-row items-center gap-3 flex-1 pr-2">
         <Skeleton width={40} height={40} borderRadius={20} />
         <View className="flex-1">

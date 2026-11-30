@@ -27,6 +27,16 @@
     --color-nubank: #8D11DA;
     --color-bancoDoBrasil: #FDFC30;
 
+    /* Cores do tema JÁ com transparência. O NativeWind 5 rc não aplica o
+       modificador de opacidade (ex.: border-lines-divisions/60) sobre cores
+       que vêm de variável — a cor some e a borda cai para preto. Use estas
+       (border-lines-divisions-60) no lugar. Valores claros em theme.provider. */
+    --color-lines-divisions-60: #232C3B99;
+    --color-lines-divisions-30: #232C3B4D;
+    --color-input-background-50: #0F141B80;
+    --color-input-border-50: #2F3A4D80;
+    --color-active-icon-30: #8D51E64D;
+
     /* FONTES */
 
     --font-Inter-Regular: "Inter-Regular";
@@ -59,6 +69,16 @@
     --color-inter-bank: #FF7A01;
     --color-nubank: #8D11DA;
     --color-bancoDoBrasil: #FDFC30;
+
+    /* Cores do tema JÁ com transparência. O NativeWind 5 rc não aplica o
+       modificador de opacidade (ex.: border-lines-divisions/60) sobre cores
+       que vêm de variável — a cor some e a borda cai para preto. Use estas
+       (border-lines-divisions-60) no lugar. Valores claros em theme.provider. */
+    --color-lines-divisions-60: #232C3B99;
+    --color-lines-divisions-30: #232C3B4D;
+    --color-input-background-50: #0F141B80;
+    --color-input-border-50: #2F3A4D80;
+    --color-active-icon-30: #8D51E64D;
 
     /* FONTES */
 
